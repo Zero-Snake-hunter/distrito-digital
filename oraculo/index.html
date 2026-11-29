@@ -75,7 +75,10 @@ input{font-family:inherit}
 ::selection{background:var(--purple);color:var(--wh)}
 
 /* ── App shell ───────────────────────────────────── */
-#app{position:relative;z-index:1;height:100vh;width:100vw}
+/* 100dvh (con 100vh de respaldo) para que en móvil la barra del navegador
+   no recorte la parte de abajo; width:100% en vez de 100vw para no sumar
+   el ancho de la barra de scroll en escritorio. */
+#app{position:relative;z-index:1;height:100vh;height:100dvh;width:100%}
 
 /* ── Pantalla inicial (gate de tiradas) ─────────── */
 #gate-screen{
@@ -87,8 +90,35 @@ input{font-family:inherit}
   gap:2.4rem;
   padding:2rem 1.5rem;
   text-align:center;
+  overflow-y:auto;
 }
 #gate-screen[hidden]{display:none}
+
+/* ── Pantalla de contraseña ─────────────────────── */
+#pass-screen{
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:1.6rem;
+  padding:2rem 1.5rem;
+  text-align:center;
+}
+#pass-screen[hidden]{display:none}
+#pass-form{display:flex;flex-direction:column;gap:.8rem;width:min(360px,86vw)}
+#pass-form label{font-family:var(--fh);color:var(--gold);letter-spacing:.12em;font-size:.82rem}
+#pass-input{
+  background:rgba(10,10,15,.7);
+  border:1px solid var(--gold-dim);
+  color:var(--wh);
+  padding:.75rem 1rem;
+  border-radius:8px;
+  font-size:1rem;
+  text-align:center;
+}
+#pass-input:focus{outline:none;border-color:var(--gold)}
+#pass-error{color:#e07a7a;font-size:.88rem;min-height:1.2em}
 .gate-title{
   font-family:var(--fh);
   font-weight:900;
@@ -148,7 +178,7 @@ input{font-family:inherit}
 #question-input::placeholder{color:var(--mu)}
 #question-input:focus{outline:none;border-color:var(--gold)}
 
-#shuffle-btn{
+#shuffle-btn,#pass-submit{
   background:linear-gradient(135deg,var(--gold),#a9842a);
   color:#1a1206;
   border:none;
@@ -161,7 +191,7 @@ input{font-family:inherit}
   box-shadow:0 10px 30px rgba(212,175,55,.25);
   transition:transform .2s, box-shadow .2s, opacity .2s;
 }
-#shuffle-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 36px rgba(212,175,55,.35)}
+#shuffle-btn:hover:not(:disabled),#pass-submit:hover{transform:translateY(-2px);box-shadow:0 14px 36px rgba(212,175,55,.35)}
 #shuffle-btn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
 
 /* ── Pantalla de lectura ─────────────────────────── */
@@ -176,6 +206,10 @@ input{font-family:inherit}
   align-items:center;
   justify-content:center;
   padding:2rem;
+  /* Contenedor de consulta: las cartas se dimensionan con cqw/cqh, es
+     decir, según el ancho Y el alto realmente disponibles en esta área
+     (no según el viewport), para que ninguna tirada se recorte. */
+  container-type:size;
 }
 
 #panel{
@@ -343,24 +377,44 @@ input{font-family:inherit}
 /* ── Layout de cartas ──────────────────────────────── */
 #spread-layout{
   position:relative;
+  width:100%;
+  height:100%;
   opacity:0;
   transform:scale(.96);
   transition:opacity .5s ease, transform .5s ease;
 }
 #spread-layout.visible{opacity:1;transform:scale(1)}
 
-#spread-layout.layout-una_carta{display:flex;align-items:center;justify-content:center}
-#spread-layout.layout-tres_cartas{display:flex;align-items:center;justify-content:center;gap:2.2rem}
-#spread-layout.layout-seis_cartas{display:grid;grid-template-columns:repeat(2,1fr);gap:2rem 2.6rem}
+/* Alto de carta = el menor entre su tamaño máximo de diseño, lo que cabe
+   en vertical y lo que cabe en horizontal (convertido a alto con la
+   proporción 250x420 de las cartas). --badge reserva el margen de las
+   insignias de posición, que sobresalen 14px de la esquina. */
+#spread-layout{--badge:28px}
+#spread-layout.layout-una_carta{
+  display:flex;align-items:center;justify-content:center;
+  --card-h:min(390px, calc(100cqh - var(--badge)), calc((100cqw - var(--badge)) * 420 / 250));
+}
+#spread-layout.layout-tres_cartas{
+  display:flex;align-items:center;justify-content:center;gap:2.2rem;
+  --card-h:min(296px, calc(100cqh - var(--badge)), calc((100cqw - 4.4rem - var(--badge)) / 3 * 420 / 250));
+}
+#spread-layout.layout-seis_cartas{
+  display:grid;grid-template-columns:repeat(2,auto);
+  justify-content:center;align-content:center;gap:1.4rem 2.6rem;
+  --card-h:min(254px, calc((100cqh - 2.8rem - var(--badge)) / 3), calc((100cqw - 2.6rem - var(--badge)) / 2 * 420 / 250));
+}
 #spread-layout.layout-cruz_celta{
-  width:min(58vw,820px);
+  /* El tablero mantiene la proporción 2600x1600 del bot y ocupa el máximo
+     que permitan ancho y alto; las cartas van en % dentro de él. */
+  width:min(100cqw, calc(100cqh * 2600 / 1600), 1100px);
+  height:auto;
   aspect-ratio:2600/1600;
 }
 
 .card-slot{position:relative}
-.layout-una_carta .card-slot{width:230px;height:390px}
-.layout-tres_cartas .card-slot{width:175px;height:296px}
-.layout-seis_cartas .card-slot{width:150px;height:254px}
+.layout-una_carta .card-slot,
+.layout-tres_cartas .card-slot,
+.layout-seis_cartas .card-slot{height:var(--card-h);width:calc(var(--card-h) * 250 / 420)}
 .layout-cruz_celta .card-slot{
   /* Tamaño relativo al contenedor (no px fijos): mismas proporciones que
      el layout del bot de Telegram (cartas 250x420 sobre canvas 2600x1600 =
@@ -480,7 +534,7 @@ input{font-family:inherit}
   #cards-area,#panel{width:100%}
   #cards-area{height:56%;padding:1rem}
   #panel{height:44%;border-left:none;border-top:1px solid rgba(212,175,55,.22)}
-  .layout-cruz_celta{width:min(94vw,520px)!important}
+  #spread-layout.layout-tres_cartas{gap:1rem;--card-h:min(296px, calc(100cqh - var(--badge)), calc((100cqw - 2rem - var(--badge)) / 3 * 420 / 250))}
 }
 </style>
 </head>
@@ -488,8 +542,19 @@ input{font-family:inherit}
 
 <div id="app">
 
+  <!-- ── Contraseña (se guarda en localStorage) ────── -->
+  <section id="pass-screen" hidden>
+    <h1 class="gate-title">POKÉTAROT</h1>
+    <form id="pass-form" autocomplete="on">
+      <label for="pass-input">Contraseña del oráculo</label>
+      <input id="pass-input" type="password" autocomplete="current-password" required/>
+      <p id="pass-error" role="alert"></p>
+      <button id="pass-submit" type="submit">Entrar</button>
+    </form>
+  </section>
+
   <!-- ── Pantalla inicial ──────────────────────────── -->
-  <section id="gate-screen">
+  <section id="gate-screen" hidden>
     <h1 class="gate-title">POKÉTAROT</h1>
     <p class="gate-sub">El oráculo escucha. Elige tu tirada.</p>
 
@@ -554,8 +619,9 @@ input{font-family:inherit}
 
 // ============================================================
 // GATE DE ACCESO — token simple por URL (?token=pokemontarot2026)
-// No es seguridad real: solo evita que alguien tropiece con el enlace
-// mientras no hay autenticación propiamente dicha.
+// Filtro COSMÉTICO: solo evita que alguien tropiece con el enlace. La
+// defensa real es la contraseña (cabecera X-Oraculo-Pass), que valida el
+// Worker; la contraseña no está en este archivo.
 // ============================================================
 function checkAccessToken(){
   var params = new URLSearchParams(window.location.search);
@@ -635,10 +701,38 @@ var SUIT_COLORS = {
 
 var TYPE_SPEED_MS = 16; // ms entre ticks del efecto typewriter
 
+// Si el stream pasa este tiempo sin recibir NINGÚN dato se aborta. Es por
+// inactividad (se reinicia con cada chunk), no un tope total: una Cruz
+// Celta que sigue llegando no se corta aunque tarde más de 60 s en total.
+var STREAM_TIMEOUT_MS = 60000;
+
+// ============================================================
+// CONTRASEÑA (localStorage)
+// ============================================================
+var PASS_STORAGE_KEY = "oraculo_pass";
+
+// localStorage puede no existir o lanzar (modo privado, cookies
+// bloqueadas): en ese caso la contraseña vive solo en memoria.
+function loadStoredPass() {
+  try { return window.localStorage.getItem(PASS_STORAGE_KEY) || ""; } catch (e) { return ""; }
+}
+function saveStoredPass(value) {
+  try { window.localStorage.setItem(PASS_STORAGE_KEY, value); } catch (e) {}
+}
+function clearStoredPass() {
+  try { window.localStorage.removeItem(PASS_STORAGE_KEY); } catch (e) {}
+}
+
+var currentPass = loadStoredPass();
+
 // ============================================================
 // ESTADO
 // ============================================================
 var els = {
+  passScreen: document.getElementById("pass-screen"),
+  passForm: document.getElementById("pass-form"),
+  passInput: document.getElementById("pass-input"),
+  passError: document.getElementById("pass-error"),
   gateScreen: document.getElementById("gate-screen"),
   readingScreen: document.getElementById("reading-screen"),
   spreadChoices: document.getElementById("spread-choices"),
@@ -670,8 +764,43 @@ function freshState(spreadType) {
     flippedCount: 0,
     cierreTriggered: false,
     streamEnded: false,
-    streamError: null
+    streamError: null,
+    doneReceived: false,  // llegó el evento SSE "done"
+    errorShown: false,    // el error se muestra una sola vez por tirada
+    abort: null,          // AbortController de la petición en curso
+    timedOut: false
   };
+}
+
+// ============================================================
+// PANTALLA DE CONTRASEÑA
+// ============================================================
+function showPassScreen(errorMessage) {
+  els.gateScreen.hidden = true;
+  els.readingScreen.hidden = true;
+  els.passScreen.hidden = false;
+  els.passError.textContent = errorMessage || "";
+  els.passInput.value = "";
+  els.passInput.focus();
+}
+
+els.passForm.addEventListener("submit", function (e) {
+  e.preventDefault();
+  var value = els.passInput.value;
+  if (!value) return;
+  currentPass = value;
+  saveStoredPass(value);
+  els.passInput.value = "";
+  els.passScreen.hidden = true;
+  els.gateScreen.hidden = false;
+});
+
+// El Worker rechazó la contraseña: se borra y se vuelve a pedir.
+function handleUnauthorized() {
+  currentPass = "";
+  clearStoredPass();
+  resetToGate();
+  showPassScreen("Contraseña incorrecta. Vuelve a escribirla.");
 }
 
 // ============================================================
@@ -695,6 +824,9 @@ els.shuffleBtn.addEventListener("click", function () {
 els.restartBtn.addEventListener("click", resetToGate);
 
 function resetToGate() {
+  // Si queda una petición en curso (p.ej. "Nueva tirada" a mitad del
+  // stream), se cancela para que no siga escribiendo en la tirada nueva.
+  if (state && state.abort) state.abort.abort();
   els.readingScreen.hidden = true;
   els.gateScreen.hidden = false;
   els.spreadLayout.innerHTML = "";
@@ -938,31 +1070,77 @@ function onKeydown(e) {
 // necesitamos POST con body)
 // ============================================================
 function connectToOracle(spreadType, question) {
+  var myState = state;
   var body = { spread_type: spreadType };
   if (question) body.question = question;
 
+  var controller = new AbortController();
+  myState.abort = controller;
+  var timer = null;
+  function armTimeout() {
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      myState.timedOut = true;
+      controller.abort();
+    }, STREAM_TIMEOUT_MS);
+  }
+  armTimeout();
+
   fetch(WORKER_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
+    headers: { "Content-Type": "application/json", "X-Oraculo-Pass": currentPass },
+    body: JSON.stringify(body),
+    signal: controller.signal
   })
     .then(function (resp) {
-      if (!resp.ok || !resp.body) {
-        throw new Error("El oráculo respondió " + resp.status);
+      if (state !== myState) return;
+      if (resp.status === 401) {
+        clearTimeout(timer);
+        handleUnauthorized();
+        return;
       }
-      return pumpSseStream(resp.body, handleSseEvent);
-    })
-    .then(function () {
-      if (state) state.streamEnded = true;
+      if (!resp.ok || !resp.body) {
+        return errorMessageFor(resp).then(function (msg) { throw new Error(msg); });
+      }
+      armTimeout();
+      return pumpSseStream(resp.body, function (eventName, data) {
+        if (state === myState) handleSseEvent(eventName, data);
+      }, armTimeout).then(function () {
+        if (state !== myState) return;
+        state.streamEnded = true;
+        // El stream se cerró sin el evento "done": se cortó la conexión.
+        if (!state.doneReceived) {
+          showStreamError("La conexión con el oráculo se cortó antes de terminar. Intenta de nuevo.");
+        }
+      });
     })
     .catch(function (err) {
-      if (!state) return;
-      state.streamError = err;
-      showStreamError(err);
+      if (state !== myState) return; // tirada cancelada por el usuario
+      if (myState.timedOut) {
+        showStreamError("El oráculo dejó de responder (60 s sin datos). Intenta de nuevo.", err);
+      } else {
+        showStreamError(err && err.message ? err.message : "El oráculo no pudo completar la conexión.", err);
+      }
+    })
+    .then(function () {
+      clearTimeout(timer);
     });
 }
 
-function pumpSseStream(body, onEvent) {
+// Mensaje legible para una respuesta HTTP de error del Worker.
+function errorMessageFor(resp) {
+  if (resp.status === 429) {
+    return Promise.resolve("Demasiadas tiradas seguidas. Espera un minuto e intenta de nuevo.");
+  }
+  return resp.json()
+    .then(function (data) { return data && data.error ? data.error : null; })
+    .catch(function () { return null; })
+    .then(function (detail) {
+      return "El oráculo respondió " + resp.status + (detail ? ": " + detail : ".");
+    });
+}
+
+function pumpSseStream(body, onEvent, onData) {
   var reader = body.getReader();
   var decoder = new TextDecoder();
   var buffer = "";
@@ -970,6 +1148,7 @@ function pumpSseStream(body, onEvent) {
   function step() {
     return reader.read().then(function (res) {
       if (res.done) return;
+      onData();
       buffer += decoder.decode(res.value, { stream: true });
 
       var sepIdx;
@@ -1010,7 +1189,7 @@ function handleSseEvent(eventName, data) {
     return;
   }
   if (eventName === "error") {
-    showStreamError(new Error(data && data.message ? data.message : "Error desconocido del oráculo"));
+    showStreamError(data && data.message ? data.message : "Error desconocido del oráculo.");
     return;
   }
   if (eventName.indexOf("text_") === 0) {
@@ -1033,17 +1212,28 @@ function handleTextChunk(data) {
 }
 
 function onOracleDone(data) {
+  state.doneReceived = true;
+  state.streamEnded = true;
   if (data && data.ok === false) {
-    showStreamError(new Error("El oráculo no pudo completar la lectura."));
+    // Normalmente ya llegó un evento "error" con el detalle; showStreamError
+    // ignora este segundo aviso para no duplicar el mensaje.
+    showStreamError("El oráculo no pudo completar la lectura.");
   }
 }
 
-function showStreamError(err) {
-  console.error("[ORACULO]", err);
+// Muestra el error de la tirada UNA sola vez (puede llegar por varias vías:
+// evento "error", done ok:false, corte del stream, timeout).
+function showStreamError(message, err) {
+  if (!state || state.errorShown) return;
+  state.errorShown = true;
+  state.streamError = err || new Error(message);
+  console.error("[ORACULO]", message, err || "");
   var box = document.createElement("div");
   box.className = "panel-error";
-  box.textContent = "⚠ El oráculo no pudo completar la conexión. Intenta de nuevo.";
+  box.setAttribute("role", "alert");
+  box.textContent = "⚠ " + message;
   els.panelContent.appendChild(box);
+  scrollPanelToBottom();
   els.restartBtn.hidden = false;
 }
 
@@ -1135,6 +1325,15 @@ function typeSection(tag, meta, onComplete) {
 
 function scrollPanelToBottom() {
   els.panelContent.scrollTop = els.panelContent.scrollHeight;
+}
+
+// ============================================================
+// ARRANQUE: sin contraseña guardada se pide antes de mostrar las tiradas.
+// ============================================================
+if (currentPass) {
+  els.gateScreen.hidden = false;
+} else {
+  showPassScreen();
 }
 
 })();
