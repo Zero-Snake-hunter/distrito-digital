@@ -188,7 +188,7 @@ input,textarea{font-family:inherit}
 #question-input::placeholder{color:var(--mu)}
 #question-input:focus{outline:none;border-color:var(--gold)}
 
-#shuffle-btn,#pass-submit{
+#shuffle-btn,#pass-submit,.action-btn{
   background:linear-gradient(135deg,var(--gold),#a9842a);
   color:#1a1206;
   border:none;
@@ -203,6 +203,10 @@ input,textarea{font-family:inherit}
 }
 #shuffle-btn:hover:not(:disabled),#pass-submit:hover{transform:translateY(-2px);box-shadow:0 14px 36px rgba(212,175,55,.35)}
 #shuffle-btn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+/* Botones de fin de lectura (Copiar / Exportar): mismo dorado, más compactos. */
+.action-btn{padding:.7rem 1.5rem;font-size:.82rem;min-width:11rem}
+.action-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 14px 36px rgba(212,175,55,.35)}
+.action-btn:disabled{opacity:.6;cursor:wait}
 
 /* ── Pantalla de lectura ─────────────────────────── */
 #reading-screen{height:100%;display:flex}
@@ -311,6 +315,12 @@ input,textarea{font-family:inherit}
 }
 #restart-btn:hover{border-color:var(--gold)}
 #restart-btn[hidden]{display:none}
+
+#done-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.7rem;margin:0 2.2rem 1rem}
+#done-actions[hidden]{display:none}
+
+/* Solo existen en celular vertical (ver la media query del final). */
+#next-card-btn,#zoom-close,.hint-mobile{display:none}
 
 /* ── Zoom de carta (lightbox) ──────────────────────── */
 /* Limitado al área de cartas (#cards-area, el 60% izquierdo) — no es
@@ -546,6 +556,104 @@ input,textarea{font-family:inherit}
   #panel{height:44%;border-left:none;border-top:1px solid rgba(212,175,55,.22)}
   #spread-layout.layout-tres_cartas{gap:1rem;--card-h:min(296px, calc(100cqh - var(--badge)), calc((100cqw - 2rem - var(--badge)) / 3 * 420 / 250))}
 }
+
+/* ── Celular en vertical ────────────────────────────
+   Solo pantalla angosta Y vertical (la misma condición que MOBILE_MQ en el
+   JS). Celular en horizontal y escritorio usan el diseño de arriba.
+   Arriba la tirada completa, abajo el texto con scroll propio. */
+@media (max-width:700px) and (orientation:portrait){
+  #question-input{font-size:16px} /* Safari iPhone hace zoom con <16px */
+
+  #reading-screen{flex-direction:column;position:relative}
+  /* Alto del área de cartas según la tirada; el resto es del panel. Abajo
+     queda reservado el botón "Siguiente carta". */
+  #cards-area{
+    width:100%;
+    height:50%;
+    flex:0 0 auto;
+    padding:16px 12px 60px;
+    touch-action:manipulation; /* sin retraso ni zoom por doble toque */
+  }
+  #reading-screen[data-spread="tres_cartas"] #cards-area{height:38%}
+  #reading-screen[data-spread="seis_cartas"] #cards-area{height:58%}
+  /* Cruz Celta: el tablero va a lo ancho (proporción 2600x1600) y el área
+     mide justo eso más el padding. */
+  #reading-screen[data-spread="cruz_celta"] #cards-area{height:calc((100vw - 24px) * 1600 / 2600 + 76px)}
+  #panel{
+    width:100%;
+    height:auto;
+    flex:1 1 auto;
+    min-height:0;
+    border-left:none;
+    border-top:1px solid rgba(212,175,55,.22);
+  }
+  #panel-content{padding:1rem 1.1rem .6rem}
+  .section-block{margin-bottom:1.3rem}
+  .section-block .section-body{font-size:16px;line-height:1.6}
+  #panel-hint{padding:.55rem 1rem .75rem;font-size:.8rem}
+  .hint-desktop{display:none}
+  .hint-mobile{display:inline}
+  #restart-btn{margin:0 1rem .75rem}
+  #done-actions{margin:.1rem 1rem .6rem;gap:.5rem}
+  .action-btn{min-width:0;flex:1 1 9rem;padding:.7rem 1rem}
+
+  #spread-layout.layout-tres_cartas{gap:.9rem;--card-h:min(296px, calc(100cqh - var(--badge)), calc((100cqw - 1.8rem - var(--badge)) / 3 * 420 / 250))}
+  #spread-layout.layout-seis_cartas{gap:.9rem 1.6rem;--card-h:min(254px, calc((100cqh - 1.8rem - var(--badge)) / 3), calc((100cqw - 1.6rem - var(--badge)) / 2 * 420 / 250))}
+  .shuffle-card{width:72px;height:120px}
+  /* Etiqueta INVERTIDA a la medida de las cartas chicas; en seis cartas y
+     Cruz Celta (cartas de 32–78px) no cabe: ahí la imagen girada y el zoom
+     lo muestran. */
+  .reversed-tag{font-size:.45rem;padding:.05rem .22rem;bottom:2px;right:2px}
+  .layout-seis_cartas .reversed-tag,
+  .layout-cruz_celta .reversed-tag{display:none}
+
+  /* Carta que se está explicando en el panel. */
+  .card-slot.active .card-perspective{
+    outline:3px solid var(--gold);
+    outline-offset:3px;
+    border-radius:10px;
+    box-shadow:0 0 18px rgba(212,175,55,.65);
+  }
+
+  #next-card-btn:not([hidden]){
+    display:block;
+    position:absolute;
+    left:50%;
+    bottom:10px;
+    transform:translateX(-50%);
+    z-index:5;
+    min-height:40px;
+    padding:.55rem 1.4rem;
+    border:none;
+    border-radius:999px;
+    background:linear-gradient(135deg,var(--gold),#a9842a);
+    color:#1a1206;
+    font-family:var(--fh);
+    font-weight:700;
+    font-size:.8rem;
+    letter-spacing:.08em;
+    white-space:nowrap;
+    box-shadow:0 6px 18px rgba(212,175,55,.25);
+  }
+
+  /* El zoom cubre toda la pantalla de lectura (el área de cartas es muy
+     baja para ver el detalle); la imagen siempre completa (contain). */
+  #zoom-modal{inset:0;border-radius:0;padding:64px 12px 16px;background:#000000ee;cursor:default}
+  #zoom-close{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:absolute;
+    top:10px;right:10px;
+    width:48px;height:48px;
+    border-radius:50%;
+    border:1px solid var(--gold);
+    background:rgba(10,8,20,.9);
+    color:var(--gold);
+    font-size:1.9rem;
+    line-height:1;
+  }
+}
 </style>
 </head>
 <body>
@@ -606,18 +714,25 @@ input,textarea{font-family:inherit}
         <div class="shuffle-card"></div>
       </div>
       <div id="spread-layout"></div>
+      <button id="next-card-btn" type="button" hidden>Siguiente carta ✦</button>
 
       <!-- ── Zoom de carta (lightbox) — limitado al área de cartas ── -->
+      <!-- En celular vertical el JS lo mueve a #reading-screen (ver openZoomModal). -->
       <div id="zoom-modal" aria-hidden="true">
-        <img id="zoom-modal-img" alt=""/>
+        <img id="zoom-modal-img" alt="" crossorigin="anonymous"/>
+        <button id="zoom-close" type="button" aria-label="Cerrar">×</button>
       </div>
     </div>
     <aside id="panel">
       <div id="panel-content">
         <p class="panel-empty">El oráculo se prepara…</p>
       </div>
+      <div id="done-actions" hidden>
+        <button id="copy-btn" class="action-btn" type="button">Copiar texto</button>
+        <button id="export-btn" class="action-btn" type="button">Exportar tirada</button>
+      </div>
       <button id="restart-btn" type="button" hidden>✦ Nueva tirada</button>
-      <div id="panel-hint" hidden>Presiona <kbd>ESPACIO</kbd> o haz click en una carta para revelarla</div>
+      <div id="panel-hint" hidden><span class="hint-desktop">Presiona <kbd>ESPACIO</kbd> o haz click en una carta para revelarla</span><span class="hint-mobile">Toca la tirada para revelar la siguiente carta · toca una carta revelada para verla en grande</span></div>
     </aside>
   </section>
 
@@ -755,15 +870,34 @@ var els = {
   panelHint: document.getElementById("panel-hint"),
   restartBtn: document.getElementById("restart-btn"),
   zoomModal: document.getElementById("zoom-modal"),
-  zoomModalImg: document.getElementById("zoom-modal-img")
+  zoomModalImg: document.getElementById("zoom-modal-img"),
+  zoomClose: document.getElementById("zoom-close"),
+  nextCardBtn: document.getElementById("next-card-btn"),
+  doneActions: document.getElementById("done-actions"),
+  copyBtn: document.getElementById("copy-btn"),
+  exportBtn: document.getElementById("export-btn")
 };
 
 var selectedSpread = null;
 var state = null; // se reinicializa en cada tirada
 
+// Celular en vertical: misma condición que la media query del CSS. Solo ahí
+// cambian el layout y la interacción táctil; el resto usa el de escritorio.
+var MOBILE_MQ = window.matchMedia("(max-width:700px) and (orientation:portrait)");
+function isMobileMode() { return MOBILE_MQ.matches; }
+
+// Entre dos toques que voltean carta: evita que un doble toque accidental
+// voltee dos cartas seguidas.
+var TAP_COOLDOWN_MS = 350;
+
 function freshState(spreadType) {
   return {
     spreadType: spreadType,
+    question: "",
+    startedAt: new Date(),
+    doneOk: false,        // llegó "done" con ok:true
+    cierreTyped: false,   // el CIERRE terminó de escribirse en el panel
+    lastTapAt: 0,
     positions: SPREAD_POSITIONS[spreadType],
     total: SPREAD_POSITIONS[spreadType].length,
     cardsData: null,        // llega por el evento SSE "cards"
@@ -844,6 +978,8 @@ function resetToGate() {
   els.panelContent.innerHTML = '<p class="panel-empty">El oráculo se prepara…</p>';
   els.panelHint.hidden = true;
   els.restartBtn.hidden = true;
+  els.doneActions.hidden = true;
+  els.nextCardBtn.hidden = true;
   closeZoomModal();
   state = null;
   document.removeEventListener("keydown", onKeydown);
@@ -854,12 +990,17 @@ function resetToGate() {
 // ============================================================
 function startReading(spreadType, question) {
   state = freshState(spreadType);
+  state.question = question;
 
   els.gateScreen.hidden = true;
   els.readingScreen.hidden = false;
+  els.readingScreen.dataset.spread = spreadType; // alto del área en celular
   els.panelContent.innerHTML = "";
   els.panelHint.hidden = false;
   els.restartBtn.hidden = true;
+  els.doneActions.hidden = true;
+  els.nextCardBtn.hidden = true;
+  resetActionButtons();
 
   buildFaceDownLayout(spreadType);
   runShuffleAnimation();
@@ -880,6 +1021,7 @@ function runShuffleAnimation() {
     setTimeout(function () {
       els.shuffleLayer.hidden = true;
       els.spreadLayout.classList.add("visible");
+      updateNextCardBtn();
     }, 400);
   }, 2400);
 }
@@ -923,6 +1065,7 @@ function buildFaceDownLayout(spreadType) {
     backPhoto.alt = "Dorso de la carta";
     backPhoto.loading = "lazy";
     backPhoto.onerror = function () { backPhoto.remove(); };
+    backPhoto.crossOrigin = "anonymous";
     backPhoto.src = WORKER_BASE_URL + "/imagen/card_back.jpg";
     back.appendChild(backPhoto);
 
@@ -938,6 +1081,10 @@ function buildFaceDownLayout(spreadType) {
     slot.addEventListener("click", function () {
       if (slot.classList.contains("flipped")) {
         openZoomModal(pos.pos);
+      } else if (isMobileMode()) {
+        // En celular el orden lo fija la tirada: tocar cualquier carta
+        // boca abajo voltea la SIGUIENTE, no la tocada.
+        flipNextFromTap();
       } else {
         flipCard(pos.pos);
       }
@@ -979,11 +1126,15 @@ function applyCardsData(data) {
 
     // Imagen real desde R2 vía el Worker. Si todavía no existe (404) o
     // falla la carga, se quita a sí misma y queda el placeholder de arriba.
+    // crossOrigin: el Worker responde con Access-Control-Allow-Origin para
+    // este sitio, así la misma imagen se puede dibujar en el canvas de
+    // "Exportar tirada" sin "manchar" el canvas (ni volver a descargarla).
     var photo = document.createElement("img");
     photo.className = "card-photo" + (entry.reversed ? " reversed" : "");
     photo.alt = entry.card.card_name;
     photo.loading = "lazy";
     photo.onerror = function () { photo.remove(); };
+    photo.crossOrigin = "anonymous";
     photo.src = WORKER_BASE_URL + "/imagen/" + entry.card.id;
     front.appendChild(photo);
 
@@ -994,6 +1145,7 @@ function applyCardsData(data) {
       front.appendChild(tag);
     }
   });
+  updateNextCardBtn();
 }
 
 // ── Flip de una carta específica (click o espacio) ──
@@ -1011,6 +1163,55 @@ function flipCard(pos) {
     state.cierreTriggered = true;
     revealSection("CIERRE", { label: "El oráculo concluye", num: null });
   }
+  updateNextCardBtn();
+}
+
+// Voltea la siguiente carta en el orden de la tirada (ESPACIO y toques).
+function flipNextCard() {
+  if (!state) return;
+  var pos = nextUnflippedPos();
+  if (pos !== null) flipCard(pos);
+}
+
+// Toque en celular: las mismas guardas que ESPACIO (sin tirada o con el
+// zoom abierto no hace nada; flipCard exige que hayan llegado las cartas),
+// más dos propias del tacto: no voltear mientras sigue el barajado (las
+// cartas aún no se ven) y un enfriamiento contra el doble toque.
+function flipNextFromTap() {
+  if (!state || els.zoomModal.classList.contains("open")) return;
+  if (!els.spreadLayout.classList.contains("visible")) return;
+  var now = Date.now();
+  if (now - state.lastTapAt < TAP_COOLDOWN_MS) return;
+  state.lastTapAt = now;
+  flipNextCard();
+}
+
+// Botón "Siguiente carta" (solo se ve en celular vertical, por CSS).
+function updateNextCardBtn() {
+  els.nextCardBtn.hidden = !state || !state.cardsData ||
+    !els.spreadLayout.classList.contains("visible") || nextUnflippedPos() === null;
+}
+
+els.nextCardBtn.addEventListener("click", flipNextFromTap);
+
+// Toque en cualquier parte del área de la tirada (fuera de las cartas).
+// Los toques sobre cartas los maneja el listener de cada carta.
+els.cardsArea.addEventListener("click", function (e) {
+  if (!isMobileMode()) return;
+  if (e.target.closest(".card-slot, #zoom-modal, #next-card-btn")) return;
+  flipNextFromTap();
+});
+
+// Marca la carta cuyo texto se está escribiendo en el panel (el estilo
+// solo existe en celular vertical).
+function setActiveCard(tag) {
+  Array.prototype.forEach.call(els.spreadLayout.querySelectorAll(".card-slot.active"), function (s) {
+    s.classList.remove("active");
+  });
+  var m = /^CARTA_(\d+)$/.exec(tag);
+  if (!m) return;
+  var slot = els.spreadLayout.querySelector('.card-slot[data-pos="' + m[1] + '"]');
+  if (slot) slot.classList.add("active");
 }
 
 function positionLabelFor(pos) {
@@ -1036,6 +1237,11 @@ function openZoomModal(pos) {
   var entry = state.cardsData[pos];
   if (!entry) return;
 
+  // En celular vertical el área de cartas es baja: el zoom pasa a cubrir
+  // toda la pantalla de lectura. En escritorio se queda en #cards-area.
+  var host = isMobileMode() ? els.readingScreen : els.cardsArea;
+  if (els.zoomModal.parentNode !== host) host.appendChild(els.zoomModal);
+
   els.zoomModalImg.src = WORKER_BASE_URL + "/imagen/" + entry.card.id;
   els.zoomModalImg.alt = entry.card.card_name;
   els.zoomModalImg.classList.toggle("reversed", !!entry.reversed);
@@ -1048,7 +1254,21 @@ function closeZoomModal() {
   els.zoomModal.setAttribute("aria-hidden", "true");
 }
 
-els.zoomModal.addEventListener("click", closeZoomModal);
+// En escritorio cualquier click cierra; en celular, un toque fuera de la
+// imagen o la X (tocar la imagen no la cierra).
+els.zoomModal.addEventListener("click", function (e) {
+  if (isMobileMode() && e.target === els.zoomModalImg) return;
+  closeZoomModal();
+});
+
+// Al girar el teléfono o cambiar el ancho, el zoom vuelve a su lugar de
+// escritorio y se cierra para no quedar fuera de su área.
+function onLayoutModeChange() {
+  closeZoomModal();
+  if (els.zoomModal.parentNode !== els.cardsArea) els.cardsArea.appendChild(els.zoomModal);
+}
+if (MOBILE_MQ.addEventListener) MOBILE_MQ.addEventListener("change", onLayoutModeChange);
+else if (MOBILE_MQ.addListener) MOBILE_MQ.addListener(onLayoutModeChange);
 // Si la imagen grande no carga, no tiene sentido dejar el modal abierto
 // mostrando un ícono roto — se cierra solo.
 els.zoomModalImg.addEventListener("error", closeZoomModal);
@@ -1070,9 +1290,7 @@ function onKeydown(e) {
   var tag = (document.activeElement && document.activeElement.tagName) || "";
   if (tag === "INPUT" || tag === "TEXTAREA") return;
   e.preventDefault();
-  if (!state) return;
-  var pos = nextUnflippedPos();
-  if (pos !== null) flipCard(pos);
+  flipNextCard();
 }
 
 // ============================================================
@@ -1228,7 +1446,20 @@ function onOracleDone(data) {
     // Normalmente ya llegó un evento "error" con el detalle; showStreamError
     // ignora este segundo aviso para no duplicar el mensaje.
     showStreamError("El oráculo no pudo completar la lectura.");
+    return;
   }
+  state.doneOk = true;
+  maybeShowDoneActions();
+}
+
+// "Copiar texto" y "Exportar tirada" aparecen solo con la lectura completa:
+// "done" ok del Worker, sin errores, y el CIERRE ya escrito en el panel.
+function maybeShowDoneActions() {
+  if (!state || !state.doneOk || !state.cierreTyped || state.errorShown) return;
+  els.doneActions.hidden = false;
+  // Los botones le quitan alto al panel: se vuelve a bajar para que el
+  // final del cierre no quede tapado.
+  scrollPanelToBottom();
 }
 
 // Muestra el error de la tirada UNA sola vez (puede llegar por varias vías:
@@ -1269,6 +1500,7 @@ function pumpRevealQueue() {
 }
 
 function typeSection(tag, meta, onComplete) {
+  setActiveCard(tag);
   var block = document.createElement("div");
   block.className = "section-block" + (tag === "CIERRE" ? " cierre" : "");
 
@@ -1321,6 +1553,8 @@ function typeSection(tag, meta, onComplete) {
       if (tag === "CIERRE") {
         els.restartBtn.hidden = false;
         els.panelHint.hidden = true;
+        state.cierreTyped = true;
+        maybeShowDoneActions();
       }
       onComplete();
       return;
@@ -1336,6 +1570,609 @@ function typeSection(tag, meta, onComplete) {
 function scrollPanelToBottom() {
   els.panelContent.scrollTop = els.panelContent.scrollHeight;
 }
+
+// ============================================================
+// FIN DE LECTURA: COPIAR TEXTO Y EXPORTAR TIRADA (PNG)
+// Cada acción toma el estado de la tirada al momento del click (s), para
+// que una "Nueva tirada" a mitad de una exportación no la mezcle.
+// ============================================================
+var labelTimers = {};
+
+function setLabel(btn, text) {
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  clearTimeout(labelTimers[btn.id]);
+  btn.textContent = text;
+}
+function flashLabel(btn, text, ms) {
+  setLabel(btn, text);
+  labelTimers[btn.id] = setTimeout(function () { btn.textContent = btn.dataset.label; }, ms || 2000);
+}
+function resetActionButtons() {
+  [els.copyBtn, els.exportBtn].forEach(function (btn) {
+    clearTimeout(labelTimers[btn.id]);
+    if (btn.dataset.label) btn.textContent = btn.dataset.label;
+    btn.disabled = false;
+  });
+}
+
+function oneLine(text) { return String(text || "").replace(/\s+/g, " ").trim(); }
+function sectionText(s, tag) { return s.sections[tag] ? oneLine(s.sections[tag].text) : ""; }
+function readingDate(s) {
+  return s.startedAt.toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
+}
+function cardInfo(s, pos) {
+  var entry = s.cardsData && s.cardsData[pos];
+  var p = s.positions.find(function (x) { return x.pos === Number(pos); });
+  return {
+    pos: Number(pos),
+    name: entry ? entry.card.card_name : "Carta " + pos,
+    suit: entry ? entry.card.suit : "",
+    position: (entry && entry.position_name) || (p ? p.name : "Posición " + pos),
+    reversed: !!(entry && entry.reversed)
+  };
+}
+
+// ── Copiar texto ─────────────────────────────────
+function buildReadingText(s) {
+  var lines = ["Pokétarot · El Oráculo"];
+  if (oneLine(s.question)) lines.push("Pregunta: " + oneLine(s.question));
+  lines.push("Fecha: " + readingDate(s), "", sectionText(s, "INTRO"), "");
+  s.positions.forEach(function (p) {
+    var c = cardInfo(s, p.pos);
+    lines.push(c.pos + ". " + c.name + " (" + c.position + ")" + (c.reversed ? " · invertida" : "") +
+      ": " + sectionText(s, "CARTA_" + p.pos));
+  });
+  lines.push("", "Cierre: " + sectionText(s, "CIERRE"));
+  return lines.join("\n");
+}
+
+function copyToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
+  }
+  return legacyCopy(text);
+}
+// Respaldo para navegadores sin Clipboard API o que la bloquean.
+function legacyCopy(text) {
+  return new Promise(function (resolve, reject) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    if (ok) resolve(); else reject(new Error("execCommand('copy') falló"));
+  });
+}
+
+els.copyBtn.addEventListener("click", function () {
+  var s = state;
+  if (!s) return;
+  copyToClipboard(buildReadingText(s)).then(function () {
+    flashLabel(els.copyBtn, "¡Copiado!");
+  }, function (err) {
+    console.error("[ORACULO] Copiar:", err);
+    flashLabel(els.copyBtn, "No se pudo copiar", 3000);
+  });
+});
+
+// ── Exportar tirada (lámina PNG) ─────────────────
+// Lámina vertical de 1080 px de ancho; el alto se calcula midiendo el
+// contenido (primero se mide en seco y luego se dibuja). Las cartas se
+// dibujan con las mismas <img> que ya están en la página.
+var EXPORT_W = 1080;
+var EXPORT_M = 72;                       // margen lateral
+var EXPORT_CW = EXPORT_W - 2 * EXPORT_M; // ancho útil
+var EXPORT_MAX_AREA = 16777216;          // límite de área de canvas en iOS Safari
+var EX = {
+  gold: "#d4af37", white: "#f2ece0", muted: "#aaa3b6", purple: "#c48ff2",
+  title: "700 54px Cinzel, serif",
+  subtitle: "italic 400 30px Raleway, sans-serif",
+  meta: "400 28px Raleway, sans-serif",
+  heading: "600 30px Cinzel, serif",
+  cardName: "600 32px Cinzel, serif",
+  position: "italic 400 27px Raleway, sans-serif",
+  body: "400 31px Raleway, sans-serif",
+  label: "600 24px Cinzel, serif",
+  labelPos: "italic 400 23px Raleway, sans-serif"
+};
+var SPREAD_TITLES = {
+  una_carta: "Una Carta",
+  tres_cartas: "Tres Cartas",
+  seis_cartas: "El Oráculo · Seis Cartas",
+  cruz_celta: "Cruz Celta"
+};
+// Tablero de cada tirada en la lámina: columnas, ancho de carta y huecos.
+// Las filas siguen el orden de la tirada, igual que la cuadrícula en pantalla.
+var EXPORT_GRID = {
+  una_carta: { cols: 1, w: 380, gapX: 0, gapY: 0 },
+  tres_cartas: { cols: 3, w: 280, gapX: 48, gapY: 0 },
+  seis_cartas: { cols: 2, w: 250, gapX: 120, gapY: 40 }
+};
+
+function exportError(publicMessage, err) {
+  var e = err instanceof Error ? err : new Error(publicMessage);
+  e.publicMessage = publicMessage;
+  return e;
+}
+
+function loadExportFonts() {
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  return Promise.all([EX.title, EX.subtitle, EX.meta, EX.heading, EX.body].map(function (f) {
+    return document.fonts.load(f).catch(function () {});
+  }));
+}
+
+function waitForImage(img) {
+  if (img.complete) return Promise.resolve();
+  return new Promise(function (resolve) {
+    var t = setTimeout(resolve, 8000);
+    function done() { clearTimeout(t); resolve(); }
+    img.addEventListener("load", done, { once: true });
+    img.addEventListener("error", done, { once: true });
+  });
+}
+
+// Fondo de la página (mismo archivo que usa el CSS de body). Si no carga,
+// la lámina queda con el degradado oscuro.
+function loadFondo() {
+  return new Promise(function (resolve) {
+    var img = new Image();
+    var t = setTimeout(function () { resolve(null); }, 8000);
+    img.crossOrigin = "anonymous";
+    img.onload = function () { clearTimeout(t); resolve(img); };
+    img.onerror = function () { clearTimeout(t); resolve(null); };
+    img.src = WORKER_BASE_URL + "/imagen/fondo";
+  });
+}
+
+// La foto de la carta ya cargada en la tirada (null si falló: se dibuja el
+// placeholder de color con el nombre, como en pantalla).
+function loadedCardImage(pos) {
+  var img = els.spreadLayout.querySelector('.card-slot[data-pos="' + pos + '"] .card-photo');
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+// Ajuste de líneas midiendo con measureText; una palabra más ancha que la
+// línea se parte por caracteres para que nunca se corte texto.
+function wrapLines(ctx, text, maxW) {
+  var lines = [];
+  String(text).split("\n").forEach(function (para) {
+    var line = "";
+    para.split(/\s+/).filter(Boolean).forEach(function (word) {
+      var test = line ? line + " " + word : word;
+      if (ctx.measureText(test).width <= maxW) { line = test; return; }
+      if (line) lines.push(line);
+      while (ctx.measureText(word).width > maxW && word.length > 1) {
+        var cut = word.length - 1;
+        while (cut > 1 && ctx.measureText(word.slice(0, cut)).width > maxW) cut--;
+        lines.push(word.slice(0, cut));
+        word = word.slice(cut);
+      }
+      line = word;
+    });
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+
+// Pintor de dos pasadas: con draw=false solo avanza "y" (medición).
+function makePainter(ctx, draw) {
+  var p = { ctx: ctx, draw: draw, y: 0 };
+  // Escribe un bloque de texto con ajuste de línea; devuelve el alto usado.
+  p.text = function (str, font, color, o) {
+    o = o || {};
+    var x = o.x != null ? o.x : EXPORT_M;
+    var maxW = o.maxW || EXPORT_CW;
+    var lineH = o.lineH || 44;
+    var y = o.y != null ? o.y : p.y;
+    ctx.font = font;
+    if ("letterSpacing" in ctx) ctx.letterSpacing = o.spacing || "0px";
+    var lines = wrapLines(ctx, str, maxW);
+    if (draw) {
+      ctx.fillStyle = color;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = o.align || "left";
+      var ax = o.align === "center" ? x + maxW / 2 : x;
+      lines.forEach(function (ln, i) { ctx.fillText(ln, ax, y + i * lineH + lineH / 2); });
+    }
+    if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+    var h = lines.length * lineH;
+    if (o.y == null) p.y += h;
+    return h;
+  };
+  p.divider = function () {
+    if (draw) {
+      var cy = p.y + 20, cx = EXPORT_W / 2;
+      ctx.strokeStyle = "rgba(212,175,55,.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(EXPORT_M + 120, cy); ctx.lineTo(cx - 34, cy);
+      ctx.moveTo(cx + 34, cy); ctx.lineTo(EXPORT_W - EXPORT_M - 120, cy);
+      ctx.stroke();
+      ctx.font = "400 30px Cinzel, serif";
+      ctx.fillStyle = EX.gold;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("✦", cx, cy);
+    }
+    p.y += 40;
+  };
+  return p;
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// Dibuja la imagen cubriendo el rectángulo (como object-fit:cover).
+function drawCover(ctx, img, x, y, w, h) {
+  var iw = img.naturalWidth, ih = img.naturalHeight;
+  var scale = Math.max(w / iw, h / ih);
+  var sw = w / scale, sh = h / scale;
+  ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
+}
+
+// Carta centrada en (cx, cy), girada rotDeg (la carta 2 de la Cruz Celta)
+// y con la imagen a 180° si está invertida, igual que en pantalla.
+function drawCard(ctx, s, pos, cx, cy, w, h, rotDeg, badge) {
+  var c = cardInfo(s, pos);
+  var img = loadedCardImage(pos);
+  var r = Math.max(6, w * 0.045);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((rotDeg || 0) * Math.PI / 180);
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.6)";
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 10;
+  roundRectPath(ctx, -w / 2, -h / 2, w, h, r);
+  ctx.fillStyle = "#06040a";
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  roundRectPath(ctx, -w / 2, -h / 2, w, h, r);
+  ctx.clip();
+  if (c.reversed) ctx.rotate(Math.PI);
+  if (img) {
+    drawCover(ctx, img, -w / 2, -h / 2, w, h);
+  } else {
+    var stops = (SUIT_COLORS[c.suit] || SUIT_COLORS["Arcanos Mayores"]).match(/#[0-9a-f]{6}/gi);
+    var g = ctx.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2);
+    g.addColorStop(0, stops[0]);
+    g.addColorStop(1, stops[1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+    ctx.font = "600 " + Math.max(11, Math.round(w * 0.09)) + "px Cinzel, serif";
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    wrapLines(ctx, c.name, w * 0.86).forEach(function (ln, i, all) {
+      ctx.fillText(ln, 0, (i - (all.length - 1) / 2) * w * 0.12);
+    });
+  }
+  ctx.restore();
+
+  roundRectPath(ctx, -w / 2, -h / 2, w, h, r);
+  ctx.lineWidth = Math.max(2, w * 0.012);
+  ctx.strokeStyle = EX.gold;
+  ctx.stroke();
+
+  if (badge) {
+    var br = w < 120 ? 15 : 22;
+    var bx = -w / 2 + br * 0.35, by = -h / 2 + br * 0.35;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(10,8,20,.92)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = EX.gold;
+    ctx.stroke();
+    ctx.font = "600 " + Math.round(br * 0.95) + "px Cinzel, serif";
+    ctx.fillStyle = EX.gold;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(c.pos), bx, by + 1);
+  }
+  ctx.restore();
+}
+
+// Nombre, posición e "Invertida" debajo de una carta del tablero.
+function paintCardLabel(p, s, pos, x, y, w) {
+  var c = cardInfo(s, pos);
+  var h = 0;
+  h += p.text(c.name, EX.label, EX.white, { x: x, y: y + h, maxW: w, lineH: 32, align: "center" });
+  h += p.text(c.position, EX.labelPos, EX.muted, { x: x, y: y + h, maxW: w, lineH: 30, align: "center" });
+  if (c.reversed) h += p.text("Invertida", EX.label, EX.gold, { x: x, y: y + h, maxW: w, lineH: 32, align: "center", spacing: "2px" });
+  return h;
+}
+
+// Tablero con las cartas en su disposición.
+function paintBoard(p, s) {
+  var ctx = p.ctx;
+  if (s.spreadType === "cruz_celta") {
+    // Mismas proporciones que en pantalla (tablero 2600x1600, cartas 9.62%).
+    var bw = EXPORT_CW, bh = bw * 1600 / 2600;
+    var cw = bw * 0.0962, ch = cw * 420 / 250;
+    var top = p.y + 10;
+    if (p.draw) {
+      s.positions.forEach(function (pos) {
+        var cp = CRUZ_CELTA_POS[pos.pos];
+        drawCard(ctx, s, pos.pos, EXPORT_M + bw * cp.x / 100, top + bh * cp.y / 100, cw, ch, cp.rotate, true);
+      });
+    }
+    p.y = top + bh + 20;
+    return;
+  }
+  var g = EXPORT_GRID[s.spreadType];
+  var w = g.w, h = w * 420 / 250;
+  var cellW = w + g.gapX - 12;
+  var rowW = g.cols * w + (g.cols - 1) * g.gapX;
+  var left = EXPORT_M + (EXPORT_CW - rowW) / 2;
+  var positions = s.positions.map(function (x) { return x.pos; });
+  for (var r = 0; r * g.cols < positions.length; r++) {
+    var row = positions.slice(r * g.cols, (r + 1) * g.cols);
+    var labelH = 0;
+    var measure = makePainter(ctx, false);
+    row.forEach(function (pos) {
+      labelH = Math.max(labelH, paintCardLabel(measure, s, pos, 0, 0, Math.max(cellW, w)));
+    });
+    var y0 = p.y + 14;
+    row.forEach(function (pos, i) {
+      var cx = left + i * (w + g.gapX) + w / 2;
+      if (p.draw) {
+        drawCard(ctx, s, pos, cx, y0 + h / 2, w, h, 0, true);
+        var lw = Math.max(cellW, w);
+        paintCardLabel(p, s, pos, cx - lw / 2, y0 + h + 18, lw);
+      }
+    });
+    p.y = y0 + h + 18 + labelH + g.gapY;
+  }
+}
+
+function paintSectionHeading(p, text, color) {
+  p.text(text.toUpperCase(), EX.heading, color, { lineH: 44, spacing: "4px" });
+  p.y += 8;
+}
+
+// Texto de una carta. En la Cruz Celta lleva miniatura (el tablero completo
+// solo cabe en la parte 1).
+function paintCardEntry(p, s, pos, withThumb) {
+  var c = cardInfo(s, pos);
+  var x = EXPORT_M, maxW = EXPORT_CW, y0 = p.y;
+  var tw = 130, th = tw * 420 / 250;
+  if (withThumb) {
+    if (p.draw) drawCard(p.ctx, s, pos, EXPORT_M + tw / 2, y0 + th / 2 + 6, tw, th, 0, false);
+    x += tw + 34;
+    maxW -= tw + 34;
+  }
+  var h = 0;
+  h += p.text(c.pos + " · " + c.name, EX.cardName, EX.gold, { x: x, y: y0 + h, maxW: maxW, lineH: 44 });
+  h += p.text(c.position + (c.reversed ? " · Invertida" : ""), EX.position, EX.muted, { x: x, y: y0 + h, maxW: maxW, lineH: 38 });
+  h += 10;
+  h += p.text(sectionText(s, "CARTA_" + pos), EX.body, EX.white, { x: x, y: y0 + h, maxW: maxW, lineH: 48 });
+  p.y = y0 + Math.max(h, withThumb ? th + 12 : 0) + 46;
+}
+
+function paintSheet(p, s, sheet) {
+  p.y = 92;
+  p.text("Pokétarot · El Oráculo", EX.title, EX.gold, { align: "center", lineH: 70, spacing: "2px" });
+  p.text(SPREAD_TITLES[s.spreadType] + (sheet.parts > 1 ? " · Parte " + sheet.part + " de " + sheet.parts : ""),
+    EX.subtitle, EX.muted, { align: "center", lineH: 44 });
+  p.y += 22;
+  if (sheet.part === 1 && oneLine(s.question)) {
+    p.text("Pregunta: " + oneLine(s.question), EX.meta, EX.white, { align: "center", lineH: 42 });
+  }
+  p.text("Fecha: " + readingDate(s), EX.meta, EX.muted, { align: "center", lineH: 42 });
+  p.y += 28;
+  p.divider();
+  p.y += 36;
+  if (sheet.board) {
+    paintBoard(p, s);
+    p.y += 24;
+    p.divider();
+    p.y += 40;
+  }
+  if (sheet.intro) {
+    paintSectionHeading(p, "El oráculo habla", EX.gold);
+    p.text(sectionText(s, "INTRO"), EX.body, EX.white, { lineH: 48 });
+    p.y += 52;
+  }
+  sheet.cards.forEach(function (pos) { paintCardEntry(p, s, pos, s.spreadType === "cruz_celta"); });
+  if (sheet.cierre) {
+    p.divider();
+    p.y += 36;
+    paintSectionHeading(p, "El oráculo concluye", EX.purple);
+    p.text(sectionText(s, "CIERRE"), EX.body, EX.white, { lineH: 48 });
+  }
+  p.y += 90;
+  return Math.ceil(p.y);
+}
+
+// Fondo: la imagen de la página arriba (y abajo si la lámina es larga),
+// fundida con el negro de la página, más resplandores y estrellas.
+function paintBackground(ctx, H, fondo) {
+  var W = EXPORT_W;
+  ctx.fillStyle = "#0a0a0f";
+  ctx.fillRect(0, 0, W, H);
+  if (fondo) {
+    var fh = W * fondo.naturalHeight / fondo.naturalWidth;
+    var spots = H > fh * 2.2 ? [0, H - fh] : [0];
+    spots.forEach(function (top, i) {
+      ctx.drawImage(fondo, 0, top, W, fh);
+      var g = i === 0 ? ctx.createLinearGradient(0, top + fh * 0.3, 0, top + fh)
+                      : ctx.createLinearGradient(0, top + fh * 0.7, 0, top);
+      g.addColorStop(0, "rgba(10,10,15,.35)");
+      g.addColorStop(1, "#0a0a0f");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, top, W, fh + 1);
+    });
+  }
+  [[0.2, 0.5, "rgba(26,5,51,.5)"], [0.8, 0.2, "rgba(107,33,168,.13)"]].forEach(function (gl) {
+    var rg = ctx.createRadialGradient(W * gl[0], H * gl[1], 0, W * gl[0], H * gl[1], W * 0.9);
+    rg.addColorStop(0, gl[2]);
+    rg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  });
+  var seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  ctx.fillStyle = "rgba(255,255,255,.55)";
+  for (var i = 0; i < H / 9; i++) {
+    ctx.beginPath();
+    ctx.arc(rnd() * W, rnd() * H, rnd() < 0.8 ? 1 : 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function canvasToBlob(canvas) {
+  return new Promise(function (resolve, reject) {
+    try {
+      canvas.toBlob(function (blob) {
+        if (blob) resolve(blob); else reject(new Error("toBlob devolvió null"));
+      }, "image/png");
+    } catch (err) {
+      // SecurityError = canvas "manchado" por una imagen sin CORS.
+      reject(err);
+    }
+  });
+}
+
+function renderSheet(s, sheet, fondo) {
+  var scratch = document.createElement("canvas").getContext("2d");
+  var H = paintSheet(makePainter(scratch, false), s, sheet);
+  // Si la lámina excede el área máxima de iOS se reduce entera (no se corta).
+  var k = Math.min(1, Math.sqrt(EXPORT_MAX_AREA / (EXPORT_W * H)));
+  var canvas = document.createElement("canvas");
+  canvas.width = Math.floor(EXPORT_W * k);
+  canvas.height = Math.floor(H * k);
+  var ctx = canvas.getContext("2d");
+  ctx.scale(k, k);
+  paintBackground(ctx, H, fondo);
+  paintSheet(makePainter(ctx, true), s, sheet);
+  return canvasToBlob(canvas);
+}
+
+function exportFileName(s, sheet) {
+  var d = s.startedAt;
+  var ymd = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  return "poketarot-" + s.spreadType.replace(/_/g, "-") + "-" + ymd +
+    (sheet.parts > 1 ? "-parte" + sheet.part : "") + ".png";
+}
+
+// Una lámina por tirada; la Cruz Celta en dos (cartas 1-5 y 6-10 + cierre).
+function exportSheetsFor(s) {
+  var all = s.positions.map(function (x) { return x.pos; });
+  if (s.spreadType === "cruz_celta") {
+    return [
+      { part: 1, parts: 2, board: true, intro: true, cards: all.slice(0, 5), cierre: false },
+      { part: 2, parts: 2, board: false, intro: false, cards: all.slice(5), cierre: true }
+    ];
+  }
+  return [{ part: 1, parts: 1, board: true, intro: true, cards: all, cierre: true }];
+}
+
+function buildExportFiles(s) {
+  var photos = Array.prototype.slice.call(els.spreadLayout.querySelectorAll(".card-photo"));
+  return Promise.all([loadExportFonts(), loadFondo()].concat(photos.map(waitForImage)))
+    .then(function (res) {
+      var fondo = res[1];
+      var sheets = exportSheetsFor(s);
+      // Secuencial: una lámina a la vez para no duplicar memoria en móvil.
+      var files = [];
+      return sheets.reduce(function (chain, sheet) {
+        return chain.then(function () {
+          return renderSheet(s, sheet, fondo).then(function (blob) {
+            files.push(new File([blob], exportFileName(s, sheet), { type: "image/png" }));
+          });
+        });
+      }, Promise.resolve()).then(function () { return files; });
+    })
+    .catch(function (err) {
+      if (err && err.name === "SecurityError") {
+        throw exportError("No se pudo exportar: imágenes bloqueadas", err);
+      }
+      throw exportError("No se pudo exportar", err);
+    });
+}
+
+function downloadFiles(files) {
+  return files.reduce(function (chain, file, i) {
+    return chain.then(function () {
+      var url = URL.createObjectURL(file);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      // Pausa entre descargas: algunos navegadores bloquean dos seguidas.
+      if (i < files.length - 1) return new Promise(function (r) { setTimeout(r, 600); });
+    });
+  }, Promise.resolve()).then(function () { return "downloaded"; });
+}
+
+// En móvil se intenta la hoja de compartir del sistema; si no existe, se
+// descarga. Safari puede negar share() si pasó mucho tiempo desde el toque
+// (NotAllowedError): entonces el botón pide un segundo toque, ya con los
+// archivos listos.
+function deliverFiles(s, files) {
+  var touch = window.matchMedia("(pointer:coarse)").matches;
+  if (touch && navigator.share && navigator.canShare && navigator.canShare({ files: files })) {
+    return navigator.share({ files: files, title: "Pokétarot · El Oráculo" }).then(function () {
+      return "shared";
+    }, function (err) {
+      if (err && err.name === "AbortError") return "cancelled";
+      if (err && err.name === "NotAllowedError" && !s.shareRetried) {
+        s.shareRetried = true;
+        s.pendingShareFiles = files;
+        return "retry-share";
+      }
+      return downloadFiles(files);
+    });
+  }
+  return downloadFiles(files);
+}
+
+function onExportResult(result) {
+  els.exportBtn.disabled = false;
+  if (result === "retry-share") setLabel(els.exportBtn, "Toca para compartir");
+  else if (result === "cancelled") resetActionButtons();
+  else flashLabel(els.exportBtn, "¡Listo!");
+}
+
+els.exportBtn.addEventListener("click", function () {
+  var s = state;
+  if (!s || els.exportBtn.disabled) return;
+  var ready = s.pendingShareFiles;
+  s.pendingShareFiles = null;
+  els.exportBtn.disabled = true;
+  setLabel(els.exportBtn, ready ? "Compartiendo…" : "Generando…");
+  (ready ? Promise.resolve(ready) : buildExportFiles(s))
+    .then(function (files) { return deliverFiles(s, files); })
+    .then(function (result) {
+      if (state === s) onExportResult(result);
+    }, function (err) {
+      console.error("[ORACULO] Exportar:", err);
+      if (state !== s) return;
+      els.exportBtn.disabled = false;
+      flashLabel(els.exportBtn, (err && err.publicMessage) || "No se pudo exportar", 3500);
+    });
+});
 
 // ============================================================
 // ARRANQUE: sin contraseña guardada se pide antes de mostrar las tiradas.
