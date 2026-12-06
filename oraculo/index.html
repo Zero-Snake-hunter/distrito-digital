@@ -146,7 +146,7 @@ input,textarea{font-family:inherit}
   flex-wrap:wrap;
   justify-content:center;
   gap:1rem;
-  max-width:760px;
+  max-width:900px; /* cinco tiradas en una fila en escritorio */
 }
 .spread-btn{
   background:linear-gradient(160deg,rgba(107,33,168,.28),rgba(10,10,15,.6));
@@ -171,6 +171,13 @@ input,textarea{font-family:inherit}
   box-shadow:0 0 0 1px var(--gold) inset;
 }
 .spread-btn small{display:block;color:var(--mu);font-family:var(--fb);font-weight:300;font-size:.72rem;margin-top:.35rem}
+/* Celulares angostos: las tiradas van de dos en dos para que la pantalla de
+   selección (con la Cruz Semanal) quepa sin scroll. */
+@media (max-width:480px){
+  .spread-choices{gap:.5rem}
+  .spread-btn{min-width:0;flex:1 1 calc(50% - .25rem);padding:.6rem .4rem;font-size:.85rem}
+  .spread-btn small{font-size:.64rem;margin-top:.2rem}
+}
 
 .question-row{display:flex;flex-direction:column;gap:.6rem;width:min(640px,90vw)}
 #question-input{
@@ -187,6 +194,27 @@ input,textarea{font-family:inherit}
 }
 #question-input::placeholder{color:var(--mu)}
 #question-input:focus{outline:none;border-color:var(--gold)}
+.question-row[hidden],.weekly-row[hidden]{display:none}
+
+/* Cruz Semanal: signo, semana (solo lunes) y nota opcional. */
+.weekly-row{display:flex;flex-direction:column;gap:.6rem;width:min(640px,90vw)}
+.weekly-selects{display:flex;gap:.6rem}
+.weekly-selects label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.25rem;text-align:left;
+  font-family:var(--fh);font-size:.7rem;letter-spacing:.1em;color:var(--gold)}
+.weekly-selects select,#note-input{
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(212,175,55,.3);
+  border-radius:8px;
+  padding:.6rem .75rem;
+  color:var(--wh);
+  font-size:.95rem;
+  line-height:1.3;
+  width:100%;
+}
+.weekly-selects select option{background:#14101c;color:var(--wh)}
+.weekly-selects select:focus,#note-input:focus{outline:none;border-color:var(--gold)}
+#note-input{resize:vertical;min-height:3rem;max-height:20vh}
+#note-input::placeholder{color:var(--mu)}
 
 #shuffle-btn,#pass-submit,.action-btn{
   background:linear-gradient(135deg,var(--gold),#a9842a);
@@ -423,6 +451,17 @@ input,textarea{font-family:inherit}
   justify-content:center;align-content:center;gap:1.4rem 2.6rem;
   --card-h:min(254px, calc((100cqh - 2.8rem - var(--badge)) / 3), calc((100cqw - 2.6rem - var(--badge)) / 2 * 420 / 250));
 }
+#spread-layout.layout-cruz_semanal{
+  /* Cruz de 5 cartas sobre una cuadrícula 3x3: 5 arriba, 2-1-3 al centro,
+     4 abajo. Cada carta lleva su etiqueta de posición debajo (--label-h). */
+  --gapx:1.1rem;--gapy:.5rem;--label-h:1.6rem;
+  display:grid;
+  grid-template-columns:repeat(3,auto);
+  grid-template-rows:repeat(3,auto);
+  justify-content:center;align-content:center;
+  gap:var(--gapy) var(--gapx);
+  --card-h:min(254px, calc((100cqh - 2 * var(--gapy) - 3 * var(--label-h) - var(--badge)) / 3), calc((100cqw - 2 * var(--gapx) - var(--badge)) / 3 * 420 / 250));
+}
 #spread-layout.layout-cruz_celta{
   /* El tablero mantiene la proporción 2600x1600 del bot y ocupa el máximo
      que permitan ancho y alto; las cartas van en % dentro de él. */
@@ -435,6 +474,19 @@ input,textarea{font-family:inherit}
 .layout-una_carta .card-slot,
 .layout-tres_cartas .card-slot,
 .layout-seis_cartas .card-slot{height:var(--card-h);width:calc(var(--card-h) * 250 / 420)}
+.layout-cruz_semanal .card-slot{height:var(--card-h);width:calc(var(--card-h) * 250 / 420);margin-bottom:var(--label-h);justify-self:center}
+.layout-cruz_semanal .card-slot[data-pos="1"]{grid-area:2 / 2}
+.layout-cruz_semanal .card-slot[data-pos="2"]{grid-area:2 / 1}
+.layout-cruz_semanal .card-slot[data-pos="3"]{grid-area:2 / 3}
+.layout-cruz_semanal .card-slot[data-pos="4"]{grid-area:3 / 2}
+.layout-cruz_semanal .card-slot[data-pos="5"]{grid-area:1 / 2}
+.pos-label{
+  position:absolute;left:50%;top:calc(100% + 5px);
+  transform:translateX(-50%);
+  white-space:nowrap;text-align:center;
+  font-family:var(--fh);font-size:clamp(.5rem,1.7cqw,.74rem);letter-spacing:.06em;
+  color:var(--gold);pointer-events:none;
+}
 .layout-cruz_celta .card-slot{
   /* Tamaño relativo al contenedor (no px fijos): mismas proporciones que
      el layout del bot de Telegram (cartas 250x420 sobre canvas 2600x1600 =
@@ -525,6 +577,8 @@ input,textarea{font-family:inherit}
 .layout-cruz_celta .card-art .pokemon-name{font-size:.48rem}
 .layout-seis_cartas .card-art .arcana-name,
 .layout-tres_cartas .card-art .arcana-name{font-size:.72rem}
+.layout-cruz_semanal .card-art .arcana-name{font-size:.66rem}
+.layout-cruz_semanal .card-art .pokemon-name{font-size:.58rem}
 
 /* Imagen real de la carta (R2 vía el Worker). Se pinta encima del
    placeholder de color + texto; si falla la carga (404 mientras R2 no
@@ -576,6 +630,8 @@ input,textarea{font-family:inherit}
   }
   #reading-screen[data-spread="tres_cartas"] #cards-area{height:38%}
   #reading-screen[data-spread="seis_cartas"] #cards-area{height:58%}
+  /* Cruz Semanal: cuadrícula 3x3 completa (sin etiquetas: no caben). */
+  #reading-screen[data-spread="cruz_semanal"] #cards-area{height:60%}
   /* Cruz Celta: el tablero va a lo ancho (proporción 2600x1600) y el área
      mide justo eso más el padding. */
   #reading-screen[data-spread="cruz_celta"] #cards-area{height:calc((100vw - 24px) * 1600 / 2600 + 76px)}
@@ -605,7 +661,14 @@ input,textarea{font-family:inherit}
      lo muestran. */
   .reversed-tag{font-size:.45rem;padding:.05rem .22rem;bottom:2px;right:2px}
   .layout-seis_cartas .reversed-tag,
-  .layout-cruz_celta .reversed-tag{display:none}
+  .layout-cruz_celta .reversed-tag,
+  .layout-cruz_semanal .reversed-tag{display:none}
+  #spread-layout.layout-cruz_semanal{--gapx:.55rem;--gapy:.45rem;--label-h:0px;--badge:20px}
+  .layout-cruz_semanal .pos-label{display:none}
+  .layout-cruz_semanal .pos-badge{width:20px;height:20px;font-size:.62rem;top:-8px;left:-8px}
+  .layout-cruz_semanal .card-art .arcana-name{font-size:.5rem}
+  .layout-cruz_semanal .card-art .pokemon-name{display:none}
+  .layout-cruz_semanal .card-back .sigil{font-size:1.1rem}
 
   /* Carta que se está explicando en el panel. */
   .card-slot.active .card-perspective{
@@ -693,10 +756,30 @@ input,textarea{font-family:inherit}
         Cruz Celta
         <small>Diez cartas</small>
       </button>
+      <button class="spread-btn" data-spread="cruz_semanal" type="button">
+        Cruz Semanal
+        <small>Cinco cartas · por signo</small>
+      </button>
     </div>
 
-    <div class="question-row">
+    <div class="question-row" id="question-row">
       <textarea id="question-input" rows="3" maxlength="500" aria-label="Tu pregunta para el oráculo (opcional)" placeholder="¿Tienes una pregunta para el oráculo? Cuéntale tu situación con calma (opcional, hasta 500 caracteres)"></textarea>
+    </div>
+
+    <div class="weekly-row" id="weekly-row" hidden>
+      <div class="weekly-selects">
+        <label for="sign-select">Signo
+          <select id="sign-select">
+            <option>Aries</option><option>Tauro</option><option>Géminis</option><option>Cáncer</option>
+            <option>Leo</option><option>Virgo</option><option>Libra</option><option>Escorpio</option>
+            <option>Sagitario</option><option>Capricornio</option><option>Acuario</option><option>Piscis</option>
+          </select>
+        </label>
+        <label for="week-select">Semana
+          <select id="week-select"></select>
+        </label>
+      </div>
+      <textarea id="note-input" rows="2" maxlength="300" aria-label="Nota opcional para la lectura semanal" placeholder="Nota opcional para el oráculo (hasta 300 caracteres)"></textarea>
     </div>
 
     <button id="shuffle-btn" type="button" disabled>Barajar</button>
@@ -797,8 +880,18 @@ var SPREAD_POSITIONS = {
     { pos: 8, name: "Influencias Externas" },
     { pos: 9, name: "Esperanzas y Miedos" },
     { pos: 10, name: "El Resultado" }
+  ],
+  // Orden de lectura y volteo fijo: centro, izquierda, derecha, abajo, arriba.
+  cruz_semanal: [
+    { pos: 1, name: "El Gancho" },
+    { pos: 2, name: "Lo que viene" },
+    { pos: 3, name: "Vínculos" },
+    { pos: 4, name: "La Advertencia" },
+    { pos: 5, name: "El Consejo" }
   ]
 };
+
+var WEEKLY_SPREAD = "cruz_semanal";
 
 // Posiciones porcentuales dentro del layout absoluto de la Cruz Celta
 // (mismas proporciones que services/spread_image.py del bot, canvas
@@ -823,6 +916,38 @@ var SUIT_COLORS = {
   "Espadas": "linear-gradient(150deg,#2e3240,#101218)",
   "Oros": "linear-gradient(150deg,#6b4f12,#241a04)"
 };
+
+// ── Cruz Semanal: semanas (lunes a domingo) en hora de México ──
+// México no tiene horario de verano desde 2022: America/Mexico_City = UTC-6.
+var MX_OFFSET_MS = -6 * 3600000;
+var MONTHS_ES = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+var DAY_MS = 86400000;
+
+// Hoy en México como número de días UTC.
+function mexicoTodayDay() {
+  var l = new Date(Date.now() + MX_OFFSET_MS);
+  return Math.floor(Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate()) / DAY_MS);
+}
+function dayToIso(day) { return new Date(day * DAY_MS).toISOString().slice(0, 10); }
+function dayParts(day) { var d = new Date(day * DAY_MS); return { d: d.getUTCDate(), m: d.getUTCMonth(), y: d.getUTCFullYear() }; }
+// "7–13 dic" o "28 dic–3 ene" (domingo = lunes + 6).
+function weekRangeShort(startDay) {
+  var a = dayParts(startDay), b = dayParts(startDay + 6);
+  var ab = function (m) { return MONTHS_ES[m].slice(0, 3); };
+  return a.m === b.m ? a.d + "–" + b.d + " " + ab(a.m) : a.d + " " + ab(a.m) + "–" + b.d + " " + ab(b.m);
+}
+// Lunes ofrecidos: de la semana pasada a ~8 semanas adelante (dentro del
+// rango que acepta el Worker: -7 a +60 días). Por defecto, el siguiente lunes.
+function weekChoices() {
+  var today = mexicoTodayDay(), list = [], def = null;
+  for (var d = today - 6; d <= today + 56; d++) {
+    if (new Date(d * DAY_MS).getUTCDay() !== 1) continue;
+    var item = { day: d, iso: dayToIso(d), label: weekRangeShort(d) + " " + dayParts(d).y };
+    list.push(item);
+    if (def === null && d > today) def = item;
+  }
+  return { list: list, def: def };
+}
 
 var TYPE_SPEED_MS = 16; // ms entre ticks del efecto typewriter
 
@@ -862,6 +987,11 @@ var els = {
   readingScreen: document.getElementById("reading-screen"),
   spreadChoices: document.getElementById("spread-choices"),
   questionInput: document.getElementById("question-input"),
+  questionRow: document.getElementById("question-row"),
+  weeklyRow: document.getElementById("weekly-row"),
+  signSelect: document.getElementById("sign-select"),
+  weekSelect: document.getElementById("week-select"),
+  noteInput: document.getElementById("note-input"),
   shuffleBtn: document.getElementById("shuffle-btn"),
   cardsArea: document.getElementById("cards-area"),
   shuffleLayer: document.getElementById("shuffle-layer"),
@@ -894,6 +1024,7 @@ function freshState(spreadType) {
   return {
     spreadType: spreadType,
     question: "",
+    weekly: null,         // { sign, weekStart, startDay, note, label } en la Cruz Semanal
     startedAt: new Date(),
     doneOk: false,        // llegó "done" con ok:true
     cierreTyped: false,   // el CIERRE terminó de escribirse en el panel
@@ -958,10 +1089,45 @@ els.spreadChoices.addEventListener("click", function (e) {
     b.classList.toggle("selected", b === btn);
   });
   els.shuffleBtn.disabled = false;
+  var weekly = selectedSpread === WEEKLY_SPREAD;
+  els.questionRow.hidden = weekly;
+  els.weeklyRow.hidden = !weekly;
+  if (weekly) fillWeekSelect();
 });
+
+// Rellena el selector de semanas (solo lunes); conserva la elección si sigue
+// disponible y si no, deja el siguiente lunes.
+function fillWeekSelect() {
+  var prev = els.weekSelect.value;
+  var ch = weekChoices();
+  els.weekSelect.innerHTML = "";
+  ch.list.forEach(function (w) {
+    var o = document.createElement("option");
+    o.value = w.iso;
+    o.textContent = w.label;
+    o.setAttribute("data-day", w.day);
+    els.weekSelect.appendChild(o);
+  });
+  var keep = ch.list.some(function (w) { return w.iso === prev; });
+  els.weekSelect.value = keep ? prev : (ch.def ? ch.def.iso : ch.list[0].iso);
+}
 
 els.shuffleBtn.addEventListener("click", function () {
   if (!selectedSpread) return;
+  if (selectedSpread === WEEKLY_SPREAD) {
+    var opt = els.weekSelect.options[els.weekSelect.selectedIndex];
+    if (!opt) return;
+    var sign = els.signSelect.value;
+    var startDay = Number(opt.getAttribute("data-day"));
+    startReading(selectedSpread, "", {
+      sign: sign,
+      weekStart: opt.value,
+      startDay: startDay,
+      note: els.noteInput.value.replace(/\s+/g, " ").trim().slice(0, 300),
+      label: "Lectura semanal · " + sign + " · " + weekRangeShort(startDay)
+    });
+    return;
+  }
   startReading(selectedSpread, els.questionInput.value.trim());
 });
 
@@ -988,9 +1154,10 @@ function resetToGate() {
 // ============================================================
 // FLUJO PRINCIPAL DE UNA TIRADA
 // ============================================================
-function startReading(spreadType, question) {
+function startReading(spreadType, question, weekly) {
   state = freshState(spreadType);
   state.question = question;
+  state.weekly = weekly || null;
 
   els.gateScreen.hidden = true;
   els.readingScreen.hidden = false;
@@ -1078,6 +1245,13 @@ function buildFaceDownLayout(spreadType) {
     perspective.appendChild(flip);
     slot.appendChild(perspective);
 
+    if (spreadType === WEEKLY_SPREAD) {
+      var posLabel = document.createElement("div");
+      posLabel.className = "pos-label";
+      posLabel.textContent = pos.name;
+      slot.appendChild(posLabel);
+    }
+
     slot.addEventListener("click", function () {
       if (slot.classList.contains("flipped")) {
         openZoomModal(pos.pos);
@@ -1085,6 +1259,9 @@ function buildFaceDownLayout(spreadType) {
         // En celular el orden lo fija la tirada: tocar cualquier carta
         // boca abajo voltea la SIGUIENTE, no la tocada.
         flipNextFromTap();
+      } else if (spreadType === WEEKLY_SPREAD) {
+        // Cruz Semanal: el orden de volteo es fijo 1→5 también en escritorio.
+        flipNextCard();
       } else {
         flipCard(pos.pos);
       }
@@ -1300,7 +1477,14 @@ function onKeydown(e) {
 function connectToOracle(spreadType, question) {
   var myState = state;
   var body = { spread_type: spreadType };
-  if (question) body.question = question;
+  if (spreadType === WEEKLY_SPREAD && myState.weekly) {
+    // La pregunta la arma el Worker; aquí solo signo, semana y nota.
+    body.sign = myState.weekly.sign;
+    body.week_start = myState.weekly.weekStart;
+    if (myState.weekly.note) body.note = myState.weekly.note;
+  } else if (question) {
+    body.question = question;
+  }
 
   var controller = new AbortController();
   myState.abort = controller;
@@ -1615,7 +1799,8 @@ function cardInfo(s, pos) {
 // ── Copiar texto ─────────────────────────────────
 function buildReadingText(s) {
   var lines = ["Pokétarot · El Oráculo"];
-  if (oneLine(s.question)) lines.push("Pregunta: " + oneLine(s.question));
+  if (s.weekly) lines.push(s.weekly.label);
+  else if (oneLine(s.question)) lines.push("Pregunta: " + oneLine(s.question));
   lines.push("Fecha: " + readingDate(s), "", sectionText(s, "INTRO"), "");
   s.positions.forEach(function (p) {
     var c = cardInfo(s, p.pos);
@@ -1684,8 +1869,12 @@ var SPREAD_TITLES = {
   una_carta: "Una Carta",
   tres_cartas: "Tres Cartas",
   seis_cartas: "El Oráculo · Seis Cartas",
-  cruz_celta: "Cruz Celta"
+  cruz_celta: "Cruz Celta",
+  cruz_semanal: "Cruz Semanal"
 };
+// Cruz Semanal en la lámina: [fila, columna] de cada posición (cuadrícula 3x3).
+var EXPORT_CROSS_CELLS = { 1: [1, 1], 2: [1, 0], 3: [1, 2], 4: [2, 1], 5: [0, 1] };
+var EXPORT_CROSS = { w: 230, gapX: 56, gapY: 14 };
 // Tablero de cada tirada en la lámina: columnas, ancho de carta y huecos.
 // Las filas siguen el orden de la tirada, igual que la cuadrícula en pantalla.
 var EXPORT_GRID = {
@@ -1916,6 +2105,28 @@ function paintBoard(p, s) {
     p.y = top + bh + 20;
     return;
   }
+  if (s.spreadType === WEEKLY_SPREAD) {
+    var cg = EXPORT_CROSS, cwid = cg.w, chei = cwid * 420 / 250;
+    var cellLw = cwid + cg.gapX - 12;
+    var rowWidth = 3 * cwid + 2 * cg.gapX;
+    var leftX = EXPORT_M + (EXPORT_CW - rowWidth) / 2;
+    var meas = makePainter(ctx, false), labH = 0;
+    s.positions.forEach(function (x) {
+      labH = Math.max(labH, paintCardLabel(meas, s, x.pos, 0, 0, cellLw));
+    });
+    var topY = p.y + 14;
+    s.positions.forEach(function (x) {
+      var rc = EXPORT_CROSS_CELLS[x.pos];
+      var ccx = leftX + rc[1] * (cwid + cg.gapX) + cwid / 2;
+      var cy0 = topY + rc[0] * (chei + 18 + labH + cg.gapY);
+      if (p.draw) {
+        drawCard(ctx, s, x.pos, ccx, cy0 + chei / 2, cwid, chei, 0, true);
+        paintCardLabel(p, s, x.pos, ccx - cellLw / 2, cy0 + chei + 18, cellLw);
+      }
+    });
+    p.y = topY + 3 * (chei + 18 + labH + cg.gapY);
+    return;
+  }
   var g = EXPORT_GRID[s.spreadType];
   var w = g.w, h = w * 420 / 250;
   var cellW = w + g.gapX - 12;
@@ -1972,7 +2183,9 @@ function paintSheet(p, s, sheet) {
   p.text(SPREAD_TITLES[s.spreadType] + (sheet.parts > 1 ? " · Parte " + sheet.part + " de " + sheet.parts : ""),
     EX.subtitle, EX.muted, { align: "center", lineH: 44 });
   p.y += 22;
-  if (sheet.part === 1 && oneLine(s.question)) {
+  if (sheet.part === 1 && s.weekly) {
+    p.text(s.weekly.label, EX.meta, EX.white, { align: "center", lineH: 42 });
+  } else if (sheet.part === 1 && oneLine(s.question)) {
     p.text("Pregunta: " + oneLine(s.question), EX.meta, EX.white, { align: "center", lineH: 42 });
   }
   p.text("Fecha: " + readingDate(s), EX.meta, EX.muted, { align: "center", lineH: 42 });
@@ -2068,7 +2281,10 @@ function renderSheet(s, sheet, fondo) {
 function exportFileName(s, sheet) {
   var d = s.startedAt;
   var ymd = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  return "poketarot-" + s.spreadType.replace(/_/g, "-") + "-" + ymd +
+  var who = s.weekly
+    ? "-" + s.weekly.sign.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() + "-" + s.weekly.weekStart
+    : "";
+  return "poketarot-" + s.spreadType.replace(/_/g, "-") + who + "-" + ymd +
     (sheet.parts > 1 ? "-parte" + sheet.part : "") + ".png";
 }
 
