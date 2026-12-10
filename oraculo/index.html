@@ -326,6 +326,11 @@ input,textarea{font-family:inherit}
 @keyframes blink{50%{opacity:0}}
 .section-block.cierre .section-label{color:var(--purple);filter:brightness(1.6)}
 .panel-empty{color:var(--mu);font-style:italic;font-size:.9rem;text-align:center;margin-top:3rem}
+.panel-empty.voice-wait{color:var(--gold);font-size:1rem;animation:voiceWait 1.6s ease-in-out infinite}
+@keyframes voiceWait{50%{opacity:.45}}
+.voice-toggle{display:flex;align-items:center;gap:.55rem;color:var(--wh);font-family:var(--fb);font-size:.95rem;cursor:pointer;user-select:none}
+.voice-toggle input{width:1.15rem;height:1.15rem;accent-color:var(--gold);cursor:pointer}
+.voice-toggle small{color:var(--mu);font-size:.8rem}
 .panel-error{color:#e07a7a;font-size:.9rem;text-align:center;margin-top:2rem}
 
 #restart-btn{
@@ -782,6 +787,10 @@ input,textarea{font-family:inherit}
       <textarea id="note-input" rows="2" maxlength="300" aria-label="Nota opcional para la lectura semanal" placeholder="Nota opcional para el oráculo (hasta 300 caracteres)"></textarea>
     </div>
 
+    <label class="voice-toggle" for="voice-toggle">
+      <input id="voice-toggle" type="checkbox"/> 🔊 Voz del oráculo <small>(lee la tirada en voz alta)</small>
+    </label>
+
     <button id="shuffle-btn" type="button" disabled>Barajar</button>
   </section>
 
@@ -846,7 +855,15 @@ document.body.style.visibility = "visible";
 // CONFIGURACIÓN
 // ============================================================
 
+// En local (localhost / 127.0.0.1) se puede probar contra una versión de
+// prueba del Worker: ?worker=voz usa https://voz-poketarot-worker…
 var WORKER_BASE_URL = "https://poketarot-worker.j-albavaladez.workers.dev";
+(function () {
+  var alias = new URLSearchParams(window.location.search).get("worker");
+  if (alias && /^[a-z0-9-]{1,30}$/.test(alias) && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) {
+    WORKER_BASE_URL = "https://" + alias + "-poketarot-worker.j-albavaladez.workers.dev";
+  }
+})();
 var WORKER_URL = WORKER_BASE_URL + "/tirada";
 
 // Mismas posiciones que data/cards.py / worker — se usan para pintar las
@@ -1005,7 +1022,8 @@ var els = {
   nextCardBtn: document.getElementById("next-card-btn"),
   doneActions: document.getElementById("done-actions"),
   copyBtn: document.getElementById("copy-btn"),
-  exportBtn: document.getElementById("export-btn")
+  exportBtn: document.getElementById("export-btn"),
+  voiceToggle: document.getElementById("voice-toggle")
 };
 
 var selectedSpread = null;
@@ -1043,7 +1061,9 @@ function freshState(spreadType) {
     doneReceived: false,  // llegó el evento SSE "done"
     errorShown: false,    // el error se muestra una sola vez por tirada
     abort: null,          // AbortController de la petición en curso
-    timedOut: false
+    timedOut: false,
+    voice: null,          // { on, failed, index, audios } si el interruptor 🔊 está encendido
+    voicePace: {}         // tag -> ms por carácter del typewriter, al ritmo de la voz
   };
 }
 
@@ -1137,6 +1157,7 @@ function resetToGate() {
   // Si queda una petición en curso (p.ej. "Nueva tirada" a mitad del
   // stream), se cancela para que no siga escribiendo en la tirada nueva.
   if (state && state.abort) state.abort.abort();
+  stopVoice();
   els.readingScreen.hidden = true;
   els.gateScreen.hidden = false;
   els.spreadLayout.innerHTML = "";
@@ -1169,12 +1190,22 @@ function startReading(spreadType, question, weekly) {
   els.nextCardBtn.hidden = true;
   resetActionButtons();
 
+  if (els.voiceToggle.checked) {
+    // Con voz, la tirada la guía el oráculo: las cartas se voltean solas
+    // cuando la voz llega a cada una.
+    state.voice = { on: true, failed: false, index: 0, audios: {} };
+    els.panelContent.innerHTML = '<p class="panel-empty voice-wait" id="voice-status">El oráculo está barajando…</p>';
+    els.panelHint.hidden = true;
+    loadPronunciation();
+  }
+
   buildFaceDownLayout(spreadType);
   runShuffleAnimation();
 
   document.addEventListener("keydown", onKeydown);
 
   connectToOracle(spreadType, question);
+  if (state.voice) runNarrator(state);
 }
 
 // ── Animación de barajado ────────────────────────
@@ -1326,8 +1357,10 @@ function applyCardsData(data) {
 }
 
 // ── Flip de una carta específica (click o espacio) ──
-function flipCard(pos) {
+function flipCard(pos, byVoice) {
   if (!state || !state.cardsData) return;
+  // Con la voz encendida solo el narrador voltea (clicks, ESPACIO y toques no).
+  if (state.voice && state.voice.on && !byVoice) return;
   var slot = els.spreadLayout.querySelector('.card-slot[data-pos="' + pos + '"]');
   if (!slot || slot.classList.contains("flipped")) return;
 
@@ -1336,7 +1369,8 @@ function flipCard(pos) {
 
   revealSection("CARTA_" + pos, positionLabelFor(pos));
 
-  if (state.flippedCount >= state.total && !state.cierreTriggered) {
+  // Con voz, el CIERRE lo revela el narrador cuando le toca hablarlo.
+  if (state.flippedCount >= state.total && !state.cierreTriggered && !(state.voice && state.voice.on)) {
     state.cierreTriggered = true;
     revealSection("CIERRE", { label: "El oráculo concluye", num: null });
   }
@@ -1365,7 +1399,7 @@ function flipNextFromTap() {
 
 // Botón "Siguiente carta" (solo se ve en celular vertical, por CSS).
 function updateNextCardBtn() {
-  els.nextCardBtn.hidden = !state || !state.cardsData ||
+  els.nextCardBtn.hidden = !state || !state.cardsData || (state.voice && state.voice.on) ||
     !els.spreadLayout.classList.contains("visible") || nextUnflippedPos() === null;
 }
 
@@ -1616,6 +1650,10 @@ function handleTextChunk(data) {
   if (data.text) section.text += data.text;
   if (data.done) section.done = true;
 
+  if (state.voice && state.voice.on) {
+    if (data.done) pumpVoiceRequests(state);
+    return; // con voz, cada sección la revela el narrador
+  }
   if (tag === "INTRO" && !state.revealed.INTRO) {
     revealSection("INTRO", { label: "El oráculo habla", num: null });
   }
@@ -1723,12 +1761,14 @@ function typeSection(tag, meta, onComplete) {
     var done = section ? section.done : false;
 
     if (shown < fullText.length) {
-      // revela 1-2 caracteres por tick para un ritmo de tecleo natural
-      var step = Math.min(fullText.length - shown, 1 + (Math.random() < 0.3 ? 1 : 0));
+      // Con voz: un carácter por tick al ritmo del audio. Sin voz: 1-2
+      // caracteres por tick para un ritmo de tecleo natural.
+      var pace = state.voicePace[tag];
+      var step = pace ? 1 : Math.min(fullText.length - shown, 1 + (Math.random() < 0.3 ? 1 : 0));
       shown += step;
       textSpan.textContent = fullText.slice(0, shown);
       scrollPanelToBottom();
-      setTimeout(tick, TYPE_SPEED_MS);
+      setTimeout(tick, pace || TYPE_SPEED_MS);
       return;
     }
 
@@ -1753,6 +1793,237 @@ function typeSection(tag, meta, onComplete) {
 
 function scrollPanelToBottom() {
   els.panelContent.scrollTop = els.panelContent.scrollHeight;
+}
+
+// ============================================================
+// VOZ DEL ORÁCULO (interruptor 🔊)
+// La voz la genera el Worker (POST /voz, Gemini TTS con una clave aparte).
+// El narrador habla sección por sección: INTRO, cada carta en orden y el
+// CIERRE. Voltea cada carta cuando la voz llega a ella y escribe el texto
+// al ritmo del audio. Si Gemini tarda más de VOZ_TIMEOUT_MS o falla, sigue
+// con la voz del navegador. El audio de una sección se pide en cuanto su
+// texto está completo, con una sección de adelanto como máximo.
+// ============================================================
+var VOZ_STORAGE_KEY = "oraculo_voz";
+var VOZ_TIMEOUT_MS = 12000;
+var VOZ_LOOKAHEAD = 1;           // secciones pedidas por adelantado
+var BROWSER_VOICE_PACE_MS = 62;  // ms por carácter estimados para la voz del navegador
+
+try { els.voiceToggle.checked = window.localStorage.getItem(VOZ_STORAGE_KEY) === "1"; } catch (e) {}
+els.voiceToggle.addEventListener("change", function () {
+  try { window.localStorage.setItem(VOZ_STORAGE_KEY, els.voiceToggle.checked ? "1" : "0"); } catch (e) {}
+});
+
+// Reglas de pronunciación (mismas que los videos): solo cambian lo que se
+// DICE, nunca el texto en pantalla.
+var pronunciationRules = null;
+function loadPronunciation() {
+  if (pronunciationRules) return;
+  pronunciationRules = [];
+  fetch("pronunciacion.json").then(function (r) { return r.json(); }).then(function (j) {
+    var esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
+    pronunciationRules = j.reglas.map(function (r) {
+      return {
+        re: new RegExp("(?<![\\p{L}\\p{N}])" + esc(r.string_to_replace) + "(?![\\p{L}\\p{N}])", j.case_sensitive ? "gu" : "giu"),
+        alias: r.alias
+      };
+    });
+  }).catch(function () { console.warn("[VOZ] No se cargaron las reglas de pronunciación."); });
+}
+function forSpeech(text) {
+  return (pronunciationRules || []).reduce(function (s, r) { return s.replace(r.re, r.alias); }, text);
+}
+
+function voiceOrder(s) {
+  return ["INTRO"].concat(s.positions.map(function (p) { return "CARTA_" + p.pos; }), ["CIERRE"]);
+}
+
+function setVoiceStatus(text, waiting) {
+  var el = document.getElementById("voice-status");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle("voice-wait", !!waiting);
+}
+
+// Pide el audio de las secciones ya completas dentro de la ventana de adelanto.
+function pumpVoiceRequests(s) {
+  if (!s.voice || !s.voice.on || s.voice.failed) return;
+  var order = voiceOrder(s);
+  for (var i = s.voice.index; i <= Math.min(s.voice.index + VOZ_LOOKAHEAD, order.length - 1); i++) {
+    var tag = order[i];
+    var sec = s.sections[tag];
+    if (sec && sec.done && sec.text && !s.voice.audios[tag]) {
+      s.voice.audios[tag] = requestVoice(sec.text);
+      s.voice.audios[tag].catch(function () {});
+    }
+  }
+}
+
+function requestVoice(text) {
+  return fetch(WORKER_BASE_URL + "/voz", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Oraculo-Pass": currentPass },
+    body: JSON.stringify({ text: forSpeech(oneLine(text)) })
+  }).then(function (resp) {
+    if (!resp.ok) {
+      return resp.json().catch(function () { return {}; }).then(function (j) {
+        throw new Error(j.error || ("HTTP " + resp.status));
+      });
+    }
+    return resp.blob();
+  }).then(function (blob) { return URL.createObjectURL(blob); });
+}
+
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(function (_, reject) {
+    setTimeout(function () { reject(new Error("la voz tardó más de " + ms / 1000 + " s")); }, ms);
+  })]);
+}
+
+// Espera a que el texto de la sección esté completo. Devuelve false si la
+// tirada terminó o falló sin esa sección.
+function waitSectionDone(s, tag) {
+  return new Promise(function (resolve) {
+    (function check() {
+      if (state !== s) return resolve(false);
+      var sec = s.sections[tag];
+      if (sec && sec.done) return resolve(true);
+      if (s.errorShown || (s.streamEnded && !(sec && sec.text))) return resolve(false);
+      if (s.streamEnded && sec && sec.text) return resolve(true);
+      setTimeout(check, 100);
+    })();
+  });
+}
+
+var currentAudio = null;
+function playAudio(url, onDuration) {
+  return new Promise(function (resolve, reject) {
+    var audio = new Audio(url);
+    currentAudio = audio;
+    audio.onloadedmetadata = function () { onDuration(audio.duration); };
+    audio.onended = function () { URL.revokeObjectURL(url); resolve(); };
+    audio.onerror = function () { reject(new Error("no se pudo reproducir el audio")); };
+    audio.play().catch(reject);
+  });
+}
+
+function browserVoice() {
+  var voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  var score = function (v) { return (v.lang === "es-MX" ? 2 : 0) + (/natural|online/i.test(v.name) ? 1 : 0); };
+  return voices.filter(function (v) { return /^es/i.test(v.lang); })
+    .sort(function (a, b) { return score(b) - score(a); })[0] || null;
+}
+
+function speakWithBrowser(text) {
+  return new Promise(function (resolve) {
+    if (!window.speechSynthesis) return resolve();
+    var voice = browserVoice();
+    // Frase por frase: Chrome corta los textos largos.
+    var parts = forSpeech(oneLine(text)).match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [text];
+    parts.forEach(function (p, i) {
+      var u = new SpeechSynthesisUtterance(p.trim());
+      if (voice) { u.voice = voice; u.lang = voice.lang; } else { u.lang = "es-MX"; }
+      u.rate = 0.95; u.pitch = 0.9;
+      if (i === parts.length - 1) { u.onend = resolve; u.onerror = resolve; }
+      speechSynthesis.speak(u);
+    });
+  });
+}
+
+function stopVoice() {
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+// Espera a que termine el typewriter de la sección (y de las anteriores).
+function waitTypingIdle(s) {
+  return new Promise(function (resolve) {
+    (function check() {
+      if (state !== s || (!s.typing && !s.revealQueue.length)) return resolve();
+      setTimeout(check, 100);
+    })();
+  });
+}
+
+async function runNarrator(s) {
+  var order = voiceOrder(s);
+  var dealtAt = Date.now() + 2800; // fin de la animación de barajado
+  for (var i = 0; i < order.length; i++) {
+    var tag = order[i];
+    s.voice.index = i;
+    pumpVoiceRequests(s);
+    var ok = await waitSectionDone(s, tag);
+    if (state !== s) return;
+    if (!ok) break;
+    pumpVoiceRequests(s);
+
+    if (i === 0) {
+      var rest = dealtAt - Date.now();
+      if (rest > 0) await sleep(rest);
+      if (state !== s) return;
+      setVoiceStatus("El oráculo se está preparando para ti…", true);
+    }
+
+    var url = null;
+    if (!s.voice.failed) {
+      try {
+        url = await withTimeout(s.voice.audios[tag] || Promise.reject(new Error("sin audio")), VOZ_TIMEOUT_MS);
+      } catch (err) {
+        s.voice.failed = true;
+        console.warn("[VOZ] Sigo con la voz del navegador:", err && err.message);
+      }
+    }
+    if (state !== s) return;
+
+    if (i === 0) {
+      setVoiceStatus("Listo", false);
+      await sleep(700);
+      if (state !== s) return;
+    }
+
+    var text = s.sections[tag].text;
+    var started = false;
+    var reveal = function (durationSec) {
+      if (started) return;
+      started = true;
+      // Ritmo del texto: termina un poco antes que la voz.
+      s.voicePace[tag] = durationSec && isFinite(durationSec)
+        ? Math.max(15, Math.round(durationSec * 1000 * 0.92 / Math.max(1, text.length)))
+        : BROWSER_VOICE_PACE_MS;
+      var m = /^CARTA_(\d+)$/.exec(tag);
+      if (m) {
+        flipCard(Number(m[1]), true);
+      } else if (tag === "CIERRE") {
+        s.cierreTriggered = true;
+        revealSection("CIERRE", { label: "El oráculo concluye", num: null });
+      } else {
+        revealSection(tag, { label: "El oráculo habla", num: null });
+      }
+    };
+
+    try {
+      if (url) await playAudio(url, reveal);
+      else { reveal(null); await speakWithBrowser(text); }
+    } catch (err) {
+      console.warn("[VOZ] Falló el audio, uso la voz del navegador:", err && err.message);
+      reveal(null);
+      await speakWithBrowser(text);
+    }
+    if (state !== s) return;
+    await waitTypingIdle(s);
+    if (state !== s) return;
+  }
+
+  // Se cortó la tirada (o terminó): lo que quede boca abajo se voltea a mano.
+  if (state === s) {
+    s.voice.on = false;
+    if (nextUnflippedPos() !== null) {
+      els.panelHint.hidden = false;
+      updateNextCardBtn();
+    }
+  }
 }
 
 // ============================================================
