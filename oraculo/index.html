@@ -1172,11 +1172,10 @@ els.shuffleBtn.addEventListener("click", function () {
   });
 });
 
-// Fecha de nacimiento: no se permite elegir un día futuro.
+// Fecha de nacimiento: no se permite elegir un día futuro. El tope es "hoy"
+// en México (UTC−6 fijo), el mismo que valida el Worker.
 (function () {
-  var d = new Date();
-  var pad = function (n) { return (n < 10 ? "0" : "") + n; };
-  els.consultantBirth.max = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  els.consultantBirth.max = new Date(Date.now() - 6 * 3600000).toISOString().slice(0, 10);
 })();
 
 els.restartBtn.addEventListener("click", resetToGate);
