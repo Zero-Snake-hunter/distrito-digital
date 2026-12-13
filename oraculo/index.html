@@ -201,7 +201,7 @@ input,textarea{font-family:inherit}
 .weekly-selects{display:flex;gap:.6rem}
 .weekly-selects label{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.25rem;text-align:left;
   font-family:var(--fh);font-size:.7rem;letter-spacing:.1em;color:var(--gold)}
-.weekly-selects select,#note-input{
+.weekly-selects select,.weekly-selects input,#note-input{
   background:rgba(255,255,255,.04);
   border:1px solid rgba(212,175,55,.3);
   border-radius:8px;
@@ -212,7 +212,10 @@ input,textarea{font-family:inherit}
   width:100%;
 }
 .weekly-selects select option{background:#14101c;color:var(--wh)}
-.weekly-selects select:focus,#note-input:focus{outline:none;border-color:var(--gold)}
+.weekly-selects select:focus,.weekly-selects input:focus,#note-input:focus{outline:none;border-color:var(--gold)}
+/* Tiradas normales: signo y fecha de nacimiento opcionales (no se guardan). */
+.weekly-selects input[type=date]{color-scheme:dark;font-family:inherit}
+.weekly-selects label small{font-family:inherit;letter-spacing:0;color:var(--mu)}
 #note-input{resize:vertical;min-height:3rem;max-height:20vh}
 #note-input::placeholder{color:var(--mu)}
 
@@ -621,7 +624,7 @@ input,textarea{font-family:inherit}
    JS). Celular en horizontal y escritorio usan el diseño de arriba.
    Arriba la tirada completa, abajo el texto con scroll propio. */
 @media (max-width:700px) and (orientation:portrait){
-  #question-input{font-size:16px} /* Safari iPhone hace zoom con <16px */
+  #question-input,.weekly-selects select,.weekly-selects input{font-size:16px} /* Safari iPhone hace zoom con <16px */
 
   #reading-screen{flex-direction:column;position:relative}
   /* Alto del área de cartas según la tirada; el resto es del panel. Abajo
@@ -769,6 +772,19 @@ input,textarea{font-family:inherit}
 
     <div class="question-row" id="question-row">
       <textarea id="question-input" rows="3" maxlength="500" aria-label="Tu pregunta para el oráculo (opcional)" placeholder="¿Tienes una pregunta para el oráculo? Cuéntale tu situación con calma (opcional, hasta 500 caracteres)"></textarea>
+      <div class="weekly-selects">
+        <label for="consultant-sign">Tu signo <small>(opcional)</small>
+          <select id="consultant-sign">
+            <option value="">Sin signo</option>
+            <option>Aries</option><option>Tauro</option><option>Géminis</option><option>Cáncer</option>
+            <option>Leo</option><option>Virgo</option><option>Libra</option><option>Escorpio</option>
+            <option>Sagitario</option><option>Capricornio</option><option>Acuario</option><option>Piscis</option>
+          </select>
+        </label>
+        <label for="consultant-birth">Fecha de nacimiento <small>(opcional)</small>
+          <input id="consultant-birth" type="date" min="1900-01-01"/>
+        </label>
+      </div>
     </div>
 
     <div class="weekly-row" id="weekly-row" hidden>
@@ -1004,6 +1020,8 @@ var els = {
   readingScreen: document.getElementById("reading-screen"),
   spreadChoices: document.getElementById("spread-choices"),
   questionInput: document.getElementById("question-input"),
+  consultantSign: document.getElementById("consultant-sign"),
+  consultantBirth: document.getElementById("consultant-birth"),
   questionRow: document.getElementById("question-row"),
   weeklyRow: document.getElementById("weekly-row"),
   signSelect: document.getElementById("sign-select"),
@@ -1148,8 +1166,18 @@ els.shuffleBtn.addEventListener("click", function () {
     });
     return;
   }
-  startReading(selectedSpread, els.questionInput.value.trim());
+  startReading(selectedSpread, els.questionInput.value.trim(), null, {
+    sign: els.consultantSign.value,
+    birthdate: els.consultantBirth.value
+  });
 });
+
+// Fecha de nacimiento: no se permite elegir un día futuro.
+(function () {
+  var d = new Date();
+  var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+  els.consultantBirth.max = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+})();
 
 els.restartBtn.addEventListener("click", resetToGate);
 
@@ -1168,6 +1196,9 @@ function resetToGate() {
   els.doneActions.hidden = true;
   els.nextCardBtn.hidden = true;
   closeZoomModal();
+  // Cada tirada es única: el signo y la fecha no se guardan ni se reusan.
+  els.consultantSign.value = "";
+  els.consultantBirth.value = "";
   state = null;
   document.removeEventListener("keydown", onKeydown);
 }
@@ -1175,10 +1206,11 @@ function resetToGate() {
 // ============================================================
 // FLUJO PRINCIPAL DE UNA TIRADA
 // ============================================================
-function startReading(spreadType, question, weekly) {
+function startReading(spreadType, question, weekly, consultant) {
   state = freshState(spreadType);
   state.question = question;
   state.weekly = weekly || null;
+  state.consultant = consultant || null;
 
   els.gateScreen.hidden = true;
   els.readingScreen.hidden = false;
@@ -1516,8 +1548,12 @@ function connectToOracle(spreadType, question) {
     body.sign = myState.weekly.sign;
     body.week_start = myState.weekly.weekStart;
     if (myState.weekly.note) body.note = myState.weekly.note;
-  } else if (question) {
-    body.question = question;
+  } else {
+    if (question) body.question = question;
+    // Signo y fecha opcionales: el Worker los valida e ignora lo inválido.
+    var c = myState.consultant;
+    if (c && c.sign) body.sign = c.sign;
+    if (c && c.birthdate) body.birthdate = c.birthdate;
   }
 
   var controller = new AbortController();
