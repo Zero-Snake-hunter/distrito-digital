@@ -1398,6 +1398,11 @@ function flipCard(pos, byVoice) {
   slot.classList.add("flipped");
   state.flippedCount++;
 
+  // La entrada va siempre primero, aunque se volteen cartas antes de que
+  // llegue el texto (con voz, el narrador lleva su propio orden).
+  if (!(state.voice && state.voice.on)) {
+    revealSection("INTRO", { label: "El oráculo habla", num: null });
+  }
   revealSection("CARTA_" + pos, positionLabelFor(pos));
 
   // Con voz, el CIERRE lo revela el narrador cuando le toca hablarlo.
@@ -1808,6 +1813,7 @@ function typeSection(tag, meta, onComplete) {
     }
 
     if (done || state.streamEnded || state.streamError) {
+      if (!shown) textSpan.textContent = "";
       cursor.remove();
       if (tag === "CIERRE") {
         els.restartBtn.hidden = false;
@@ -1818,6 +1824,9 @@ function typeSection(tag, meta, onComplete) {
       onComplete();
       return;
     }
+
+    // Aún no llega nada: se avisa para que no parezca trabado.
+    if (!shown && !textSpan.textContent) textSpan.textContent = "El oráculo está leyendo tus cartas… puede tardar hasta un minuto. ";
 
     // el texto ya mostrado agotó el buffer, pero la sección sigue
     // generándose en el servidor — seguimos esperando sin bloquear la UI
